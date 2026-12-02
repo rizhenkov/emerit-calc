@@ -1,7 +1,8 @@
 import { MARKET } from '../data/market.js'
 import { edoEarlyFee } from '../data/edo.js'
-import { TARIFF, LIMITS_2027 } from '../data/accounts.js'
-import { PRICES_PLN, CONTRIBUTION_IDX, contributionAt, edoTranche } from './portfolio.js'
+import { TARIFF, LIMITS_2027, ikzeRefund, ikzeLimit } from '../data/accounts.js'
+import { CONTRIBUTION_IDX, contributionAt, edoTranche } from './portfolio.js'
+import { VENUE_PRICES } from './instruments.js'
 
 const N = MARKET.months.length
 const LAST = N - 1
@@ -13,25 +14,27 @@ const MARKET_W = W.world + W.sp500 + W.gold
  * Где лежит рыночная часть (ETF и золото). Каждый «подсчёт» — свои издержки и налог при выводе.
  *  cap — максимальный взнос в этот подсчёт за год (лимит IKZE); остаток уходит в следующий.
  */
-function marketLegs(kind) {
+function marketLegs(kind, ikzeCap) {
   switch (kind) {
     case 'pko':
-      return [{ id: 'pko', costs: TARIFF.superIke }]
+      return [{ id: 'pko', costs: TARIFF.superIke, venue: 'gpw' }]
     case 'alior':
-      return [{ id: 'alior-ike', costs: TARIFF.alior }]
+      return [{ id: 'alior-ike', costs: TARIFF.alior, venue: 'foreign' }]
     case 'taxable':
-      return [{ id: 'broker', costs: TARIFF.alior, belka: true }]
+      return [{ id: 'broker', costs: TARIFF.alior, venue: 'foreign', belka: true }]
     case 'ikze+pko':
       return [
-        { id: 'alior-ikze', costs: TARIFF.alior, ikze: true, cap: LIMITS_2027.ikze },
-        { id: 'pko', costs: TARIFF.superIke },
+        { id: 'alior-ikze', costs: TARIFF.alior, venue: 'foreign', ikze: true, cap: ikzeCap },
+        { id: 'pko', costs: TARIFF.superIke, venue: 'gpw' },
       ]
     default:
       throw new Error(`Неизвестный тип рыночного счёта: ${kind}`)
   }
 }
 
-const commissionOf = (c, amount) => (c.commission > 0 ? Math.max(c.commission * amount, c.minCommission || 0) : 0)
+// yearNo — номер взноса с начала (0 — первый): для акций брокера, действующих первые годы
+const commissionOf = (c, amount, yearNo = Infinity) =>
+  c.commission > 0 && yearNo >= (c.promoYears || 0) ? Math.max(c.commission * amount, c.minCommission || 0) : 0
 
 /**
  * Симуляция одной структуры счетов (взнос делится 40/25/25/10, без продаж).
@@ -39,8 +42,9 @@ const commissionOf = (c, amount) => (c.commission > 0 ? Math.max(c.commission * 
  * возврат PIT за IKZE добавляется к следующему взносу — из кармана всегда 25 000 zł в год.
  * В конце всё переводится в деньги «на руки»: налоги при выводе, комиссии за продажу, выкуп EDO.
  */
-export function simulateStructure(struct, { pit = 0.12 } = {}) {
-  const legs = marketLegs(struct.market).map((l) => ({
+export function simulateStructure(struct, { tax: taxRegime = { regime: 'ryczalt', rate: 0.12 }, prices = VENUE_PRICES } = {}) {
+  const cap = ikzeLimit(taxRegime)
+  const legs = marketLegs(struct.market, cap).map((l) => ({
     ...l,
     units: { world: 0, sp500: 0, gold: 0 },
     basis: { world: 0, sp500: 0, gold: 0 },
@@ -94,7 +98,10 @@ export function simulateStructure(struct, { pit = 0.12 } = {}) {
       // EDO
       const edoAmt = cash * W.edo
       tranches.push(edoTranche(i, edoAmt, { taxRate: struct.edo === 'taxable' ? TARIFF.belka : 0 }))
-      if (struct.edo === 'ikze') ikzeIn += edoAmt
+      if (struct.edo === 'ikze') {
+        if (edoAmt > cap) throw new Error(`EDO-часть взноса ${Math.round(edoAmt)} zł больше лимита IKZE ${cap} zł`)
+        ikzeIn += edoAmt
+      }
 
       // ETF и золото: заполняем подсчёта по очереди (сначала IKZE до лимита)
       let marketLeft = cash * MARKET_W
@@ -106,23 +113,23 @@ export function simulateStructure(struct, { pit = 0.12 } = {}) {
         for (const k of MARKET_KEYS) {
           const amt = (legAmt * W[k]) / MARKET_W
           if (amt <= 0) continue
-          const com = commissionOf(leg.costs, amt)
+          const com = commissionOf(leg.costs, amt, CONTRIBUTION_IDX.indexOf(i))
           const fx = (leg.costs.fx || 0) * amt
           cost.commissions += com
           cost.fx += fx
-          leg.units[k] += (amt - com - fx) / PRICES_PLN[k][i]
+          leg.units[k] += (amt - com - fx) / prices[leg.venue][k][i]
           leg.basis[k] += amt
         }
       }
 
-      pendingRefund = ikzeIn * pit // возврат PIT придёт весной, вложим со следующим взносом
+      pendingRefund = ikzeRefund(taxRegime, ikzeIn) // возврат налога придёт весной, вложим со следующим взносом
       ikzeYear = ikzeIn
       edoValue[i] = edoAt(i)
       lastCi = i
     }
     for (const t of tranches) tax.belka += t.taxPaid[i]
     grossValue[i] =
-      edoValue[i] + legs.reduce((s, l) => s + MARKET_KEYS.reduce((a, k) => a + l.units[k] * PRICES_PLN[k][i], 0), 0)
+      edoValue[i] + legs.reduce((s, l) => s + MARKET_KEYS.reduce((a, k) => a + l.units[k] * prices[l.venue][k][i], 0), 0)
   }
 
   // --- вывод денег в последнем месяце ---
@@ -158,7 +165,7 @@ export function simulateStructure(struct, { pit = 0.12 } = {}) {
   for (const leg of legs) {
     let legNet = 0
     for (const k of MARKET_KEYS) {
-      const proceeds = leg.units[k] * PRICES_PLN[k][LAST]
+      const proceeds = leg.units[k] * prices[leg.venue][k][LAST]
       if (proceeds <= 0) continue
       const com = commissionOf(leg.costs, proceeds)
       const fx = (leg.costs.fx || 0) * proceeds

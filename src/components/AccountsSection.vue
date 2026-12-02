@@ -1,25 +1,50 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
-import { STRUCTURES, PIT_RATES, ACCOUNT_FACTS, ACCOUNT_SOURCES, TARIFF } from '../data/accounts.js'
+import { computed, reactive, watch } from 'vue'
+import { STRUCTURES, RYCZALT_RATES, ACCOUNT_FACTS, ACCOUNT_SOURCES, TARIFF, ikzeRefund, ikzeLimit, SKALA } from '../data/accounts.js'
 import { simulateStructure } from '../model/accounts.js'
+import { VENUE_PRICES_BASE, VENUE_PRICES_NO_HEDGE } from '../model/instruments.js'
 import { pln, pct, kpln } from '../format.js'
 
 const props = defineProps({ ideal: Number })
 
-const STORAGE_KEY = 'portfel.pit'
-let saved = null
+// Настройки налога: считать ли IKZE и от какой формы налогообложения считается вычет
+const STORAGE_KEY = 'portfel.tax'
+const DEFAULTS = { ikze: true, regime: 'ryczalt', rate: 0.12, income: 150000 }
+let saved = {}
 try {
-  saved = Number(localStorage.getItem(STORAGE_KEY))
+  saved = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}
 } catch {}
-const pit = ref(PIT_RATES.some((p) => p.value === saved) ? saved : 0.12)
-watch(pit, (v) => {
+const opts = reactive({
+  ikze: typeof saved.ikze === 'boolean' ? saved.ikze : DEFAULTS.ikze,
+  regime: saved.regime === 'skala' ? 'skala' : 'ryczalt',
+  rate: RYCZALT_RATES.includes(saved.rate) ? saved.rate : DEFAULTS.rate,
+  income: Number.isFinite(saved.income) && saved.income >= 0 ? saved.income : DEFAULTS.income,
+})
+watch(opts, (v) => {
   try {
-    localStorage.setItem(STORAGE_KEY, String(v))
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(v))
   } catch {}
 })
 
+const tax = computed(() =>
+  opts.regime === 'ryczalt' ? { regime: 'ryczalt', rate: opts.rate } : { regime: 'skala', income: Math.max(Number(opts.income) || 0, 0) },
+)
+// Эффективная ставка вычета для типичного взноса в IKZE (~10 тыс. в год)
+const TYPICAL_IKZE = 10000
+const rateEff = computed(() => ikzeRefund(tax.value, TYPICAL_IKZE) / TYPICAL_IKZE)
+const rateLabel = computed(() => pct(rateEff.value).replace(',0%', '%'))
+const regimeNote = computed(() => {
+  if (opts.regime === 'ryczalt')
+    return `Взнос вычитается из przychodu, экономия — ${rateLabel.value} от взноса. Лимит IKZE для JDG — ${pln(ikzeLimit(tax.value))} в год.`
+  const inc = tax.value.income
+  if (inc <= SKALA.free) return 'Доход в пределах kwoty wolnej — налога нет, вычет IKZE ничего не даст.'
+  if (inc - TYPICAL_IKZE >= SKALA.threshold) return 'Весь взнос в IKZE вычитается из дохода выше порога 120 000 zł — экономия 32%.'
+  if (inc > SKALA.threshold) return `Часть взноса снимается с порога 32%, часть — с 12%: в среднем ${rateLabel.value}.`
+  return `Доход ниже порога 120 000 zł — экономия ${rateLabel.value} от взноса.`
+})
+
 const results = computed(() => {
-  const rows = STRUCTURES.map((s) => ({ ...s, r: simulateStructure(s, { pit: pit.value }) }))
+  const rows = STRUCTURES.filter((s) => opts.ikze || !s.ikze).map((s) => ({ ...s, r: simulateStructure(s, { tax: tax.value }) }))
   const base = rows.find((x) => x.key === 'superike').r.net
   return rows.map((x) => ({ ...x, vsSuper: x.r.net - base, vsIdeal: x.r.net - props.ideal }))
 })
@@ -31,31 +56,78 @@ const minNet = computed(() => Math.min(...results.value.map((x) => x.r.net)))
 // Ось полос начинается не с нуля, чтобы были видны различия; база подписана
 const axisMin = computed(() => Math.floor((minNet.value * 0.9) / 50000) * 50000)
 const barW = (v) => ((v - axisMin.value) / (maxNet.value - axisMin.value)) * 100 + '%'
-const pitLabel = computed(() => PIT_RATES.find((p) => p.value === pit.value).label)
+
+// Во что обходятся ETF на GPW в Super IKE: TER выше, плюс хедж (от IKZE не зависит — считаем один раз)
+const SUPER = STRUCTURES.find((s) => s.key === 'superike')
+const superBase = simulateStructure(SUPER, { prices: VENUE_PRICES_BASE }).net
+const superNoHedge = simulateStructure(SUPER, { prices: VENUE_PRICES_NO_HEDGE }).net
+const superActual = simulateStructure(SUPER).net
+const gpwEffect = { ter: superNoHedge - superBase, hedge: superActual - superNoHedge }
+const signed = (v) => (v > 0 ? '+' : '') + kpln(v)
+
+// IKZE «на пальцах»: 100 zł до налога, актив вырос в GROWTH раз
+const GROWTH = 1.6
+const example = computed(() => {
+  const r = rateEff.value
+  const ike = 100 * (1 - r) * GROWTH
+  const ikze = 100 * GROWTH * (1 - TARIFF.ikzeExit)
+  return { tax: 100 * r, ikeIn: 100 * (1 - r), ike, ikzeGross: 100 * GROWTH, exit: 100 * GROWTH * TARIFF.ikzeExit, ikze, edge: ikze / ike - 1 }
+})
+const zl1 = (v) => v.toLocaleString('ru-RU', { maximumFractionDigits: 1 }) + ' zł'
+const rateBtn = (r) => String(+(r * 100).toFixed(1)).replace('.', ',') + '%'
 </script>
 
 <template>
   <div class="card">
     <div class="chart-title">
       <h3>Сколько останется на руках</h3>
-      <div class="pit">
-        <span class="small muted" id="pit-label">Вычет IKZE по ставке</span>
-        <div class="seg" role="radiogroup" aria-labelledby="pit-label">
+    </div>
+    <div class="controls">
+      <label class="check">
+        <input v-model="opts.ikze" type="checkbox" />
+        Рассмотреть IKZE
+      </label>
+      <template v-if="opts.ikze">
+        <div class="seg" role="radiogroup" aria-label="Форма налогообложения">
           <button
-            v-for="p in PIT_RATES"
-            :key="p.value"
+            v-for="r in [
+              { key: 'ryczalt', label: 'Ryczałt' },
+              { key: 'skala', label: 'Шкала (zasady ogólne)' },
+            ]"
+            :key="r.key"
             type="button"
             role="radio"
-            :aria-checked="pit === p.value"
-            :class="{ active: pit === p.value }"
-            :title="p.hint"
-            @click="pit = p.value"
+            :aria-checked="opts.regime === r.key"
+            :class="{ active: opts.regime === r.key }"
+            @click="opts.regime = r.key"
           >
-            {{ p.label }}
+            {{ r.label }}
           </button>
         </div>
-      </div>
+        <div v-if="opts.regime === 'ryczalt'" class="seg" role="radiogroup" aria-label="Ставка ryczałtu">
+          <button
+            v-for="r in RYCZALT_RATES"
+            :key="r"
+            type="button"
+            role="radio"
+            :aria-checked="opts.rate === r"
+            :class="{ active: opts.rate === r }"
+            @click="opts.rate = r"
+          >
+            {{ rateBtn(r) }}
+          </button>
+        </div>
+        <label v-else class="income small">
+          Доход в год
+          <input v-model.number="opts.income" type="number" min="0" step="5000" inputmode="numeric" />
+          zł
+        </label>
+      </template>
     </div>
+    <p class="small muted" style="margin: 8px 0 14px">
+      <template v-if="opts.ikze">{{ regimeNote }}</template>
+      <template v-else>IKZE не учитывается: сравниваются только IKE, OKI и обычные счета, никаких вычетов.</template>
+    </p>
     <p class="small muted" style="margin-bottom: 14px">
       Те же взносы 25 000 zł в год и те же котировки 2012–2026, но с комиссиями, сборами и налогами каждого
       варианта. Итог — если в ноябре 2026 всё продать и вывести (условия IKE/IKZE по возрасту считаем выполненными).
@@ -84,7 +156,7 @@ const pitLabel = computed(() => PIT_RATES.find((p) => p.value === pit.value).lab
             <th>На руки</th>
             <th>Комиссии и сборы</th>
             <th>Налоги</th>
-            <th>Возврат PIT</th>
+            <th v-if="opts.ikze">Вычет IKZE</th>
             <th>Против Super IKE</th>
           </tr>
         </thead>
@@ -98,7 +170,7 @@ const pitLabel = computed(() => PIT_RATES.find((p) => p.value === pit.value).lab
             <td :title="`Белка ${pln(x.r.tax.belka)}, OKI ${pln(x.r.tax.oki)}, при выводе ${pln(x.r.tax.exit)}`">
               {{ x.r.taxTotal > 0.5 ? pln(x.r.taxTotal) : '0 zł' }}
             </td>
-            <td>{{ x.r.refunds > 0.5 ? '+' + pln(x.r.refunds) : '—' }}</td>
+            <td v-if="opts.ikze">{{ x.r.refunds > 0.5 ? '+' + pln(x.r.refunds) : '—' }}</td>
             <td :class="x.vsSuper > 0.5 ? 'pos' : x.vsSuper < -0.5 ? 'neg' : ''">
               {{ Math.abs(x.vsSuper) < 0.5 ? '—' : (x.vsSuper > 0 ? '+' : '') + pln(x.vsSuper) }}
             </td>
@@ -110,6 +182,11 @@ const pitLabel = computed(() => PIT_RATES.find((p) => p.value === pit.value).lab
 
   <div class="card small takeaways" style="margin-top: 16px">
     <h3>Выводы</h3>
+    <p class="verdict">
+      <b>При этих настройках лучше всего — {{ best.name }}</b>:
+      <template v-if="best.key === 'superike'">он и самый простой.</template>
+      <template v-else>{{ best.vsSuper > 0 ? '+' : '' }}{{ pln(best.vsSuper) }} против PKO Super IKE за 15 лет ({{ pct(best.vsSuper / by.superike.r.net, true) }}).</template>
+    </p>
     <p>
       <b>Главное — налоги, а не комиссии.</b> Комиссии и сборы во всех вариантах — {{ kpln(Math.min(...results.map((x) => x.r.costsTotal))) }}–{{
         kpln(Math.max(...results.map((x) => x.r.costsTotal)))
@@ -118,25 +195,78 @@ const pitLabel = computed(() => PIT_RATES.find((p) => p.value === pit.value).lab
       решает 90% задачи.
     </p>
     <p>
-      <b>PKO Super IKE</b> теряет из-за сборов и комиссий около {{ kpln(ideal - by.superike.r.net) }} zł за 15 лет:
-      это цена простоты. Сбор 0,1% от стоимости EDO растёт вместе с портфелем: сейчас это около
-      {{ pln(TARIFF.superIke.fixedYear + TARIFF.superIke.edoPctYear * by.superike.r.edoFinal) }} в год при
-      {{ kpln(by.superike.r.edoFinal) }} zł в EDO.
+      <b>PKO Super IKE</b> теряет около {{ kpln(ideal - by.superike.r.net) }} zł против портфеля без налогов и комиссий. Сборы
+      и комиссии — {{ kpln(by.superike.r.costsTotal) }} zł; сбор 0,1% от EDO растёт с портфелем: сейчас около
+      {{ pln(TARIFF.superIke.fixedYear + TARIFF.superIke.edoPctYear * by.superike.r.edoFinal) }} в год. Остальное — сами
+      ETF на GPW: более высокий TER у PZU ETF ({{ signed(gpwEffect.ter) }} zł) и PLN-хедж ({{ signed(gpwEffect.hedge) }} zł).
+      Эффект хеджа — дело случая: он зависит от курса на дату выхода. В ноябре 2026 доллар подорожал, и хедж
+      проиграл; в другие годы хеджированный MSCI World был то на 12% хуже, то на 21% лучше открытого.
     </p>
-    <p>
-      <b>IKZE для EDO</b> при ставке {{ pitLabel }} даёт {{ by['alior-ikze'].vsSuper >= 0 ? '+' : '' }}{{ pln(by['alior-ikze'].vsSuper) }}
-      против Super IKE. Возврат PIT реинвестируется, а 10% при выводе съедают часть выгоды. При 12% IKZE
-      выигрывает немного, при 32% — заметно. Но деньги в IKZE заблокированы до 65 лет.
-    </p>
-    <p>
-      <b>В IKZE выгоднее класть то, что растёт медленнее.</b> Вариант «Super IKE + Alior IKZE для ETF» даёт
-      {{ by['superike-ikze'].vsSuper >= 0 ? '+' : '' }}{{ pln(by['superike-ikze'].vsSuper) }} против Super IKE и
-      {{ pln(by['superike-ikze'].r.net - by['alior-ikze'].r.net) }} против IKZE с EDO. Возврат PIT одинаково
-      считается со взноса, а 10% при выводе — со всей выросшей суммы. ETF за 15 лет выросли примерно втрое, поэтому
-      10% с них ({{ kpln(by['superike-ikze'].r.tax.exit) }} zł)
-      {{ by['superike-ikze'].vsSuper < 0 ? 'съедают больше, чем дал возврат PIT' : 'съедают большую часть выгоды от возврата PIT' }}. EDO растут
-      медленнее — и 10% с них меньше ({{ kpln(by['alior-ikze'].r.tax.exit) }} zł).
-    </p>
+    <template v-if="opts.ikze">
+      <p>
+        <b>IKZE для EDO</b> при вычете {{ rateLabel }} даёт {{ by['alior-ikze'].vsSuper >= 0 ? '+' : '' }}{{ pln(by['alior-ikze'].vsSuper) }}
+        против Super IKE. Сам по себе обмен «{{ rateLabel }} налога сейчас на 10% при выводе» даёт
+        {{ pct(example.edge, true) }} от суммы в IKZE (пример ниже).
+        <template v-if="rateEff > 0 && by['alior-ikze'].vsSuper > 0">
+          Остальное — потому что сэкономленный налог вкладывается во весь портфель, где 60% ETF, а 10% при выводе
+          платятся только с EDO: налог отложен на медленный актив, а сэкономленное работает в быстром. Это сработало,
+          потому что акции за 15 лет обогнали EDO; если не обгонят — останется только {{ pct(example.edge, true) }}.
+        </template>
+        Деньги в IKZE заблокированы до 65 лет.
+      </p>
+      <div class="example">
+        <h4>IKZE на пальцах: 100 zł до налога, вычет {{ rateLabel }}, актив вырос в {{ String(GROWTH).replace('.', ',') }} раза</h4>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th></th>
+                <th>В IKE</th>
+                <th>В IKZE</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Вложено</td>
+                <td>{{ zl1(example.ikeIn) }}<span class="muted"> (налог {{ zl1(example.tax) }})</span></td>
+                <td>100 zł<span class="muted"> (налог 0)</span></td>
+              </tr>
+              <tr>
+                <td>Через годы</td>
+                <td>{{ zl1(example.ike) }}</td>
+                <td>{{ zl1(example.ikzeGross) }}</td>
+              </tr>
+              <tr>
+                <td>Налог 10% при выводе</td>
+                <td>0 zł</td>
+                <td>{{ zl1(example.exit) }}</td>
+              </tr>
+              <tr>
+                <td><b>На руки</b></td>
+                <td><b>{{ zl1(example.ike) }}</b></td>
+                <td :class="example.edge > 0.0005 ? 'pos' : example.edge < -0.0005 ? 'neg' : ''">
+                  <b>{{ zl1(example.ikze) }}</b> {{ pct(example.edge, true) }}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="muted" style="margin-top: 6px">
+          10% «со всей выросшей суммы» — это те же 10% от взноса, просто выросшие вместе с деньгами. Поэтому на деле
+          сравниваются {{ zl1(example.ikeIn) }} против 90 zł, и результат не зависит от роста. Граница — вычет 10%:
+          ryczałt 8,5% — минус, 12% — пара процентов, порог 32% на шкале — много.
+        </p>
+      </div>
+      <p>
+        <b>В IKZE выгоднее класть то, что растёт медленнее.</b> Вариант «Super IKE + Alior IKZE для ETF» даёт
+        {{ by['superike-ikze'].vsSuper >= 0 ? '+' : '' }}{{ pln(by['superike-ikze'].vsSuper) }} против Super IKE и
+        {{ pln(by['superike-ikze'].r.net - by['alior-ikze'].r.net) }} против IKZE с EDO. Вычет одинаково считается со
+        взноса, а 10% при выводе — со всей выросшей суммы. ETF за 15 лет выросли примерно втрое, поэтому 10% с них
+        ({{ kpln(by['superike-ikze'].r.tax.exit) }} zł)
+        {{ by['superike-ikze'].r.refunds < 0.5 ? '— чистый минус: вычета нет' : by['superike-ikze'].vsSuper < 0 ? 'съедают больше, чем дал вычет' : 'съедают большую часть выгоды от вычета' }}.
+        EDO растут медленнее — и 10% с них меньше ({{ kpln(by['alior-ikze'].r.tax.exit) }} zł).
+      </p>
+    </template>
     <p>
       <b>OKI для EDO</b> почти не лучше обычного счёта: без налога только первые 25 000 zł, а EDO-часть этого
       портфеля быстро вырастает до сотен тысяч. Сверх лимита — 0,85% в год со стоимости, это сравнимо с Белкой.
@@ -182,11 +312,13 @@ const pitLabel = computed(() => PIT_RATES.find((p) => p.value === pit.value).lab
   <div class="card small muted" style="margin-top: 16px">
     <p>
       <b>Допущения.</b> Тарифы и законы 2026–2027 применены ко всем 15 годам, как будто действовали всегда. Лимиты
-      IKZE в прошлые годы были ниже — здесь используется лимит 2027. Сборы и налоги за год списываются из следующего
-      взноса, возврат PIT за IKZE вкладывается со следующим взносом по тем же 40/60. Alior — стандартный тариф без
-      акции: 0,29% и курсовая маржа около 0,2% при покупке и при продаже. Налог OKI — 0,85% все годы (с 2028 он будет
-      равен 19% ставки NBP, т.е. при низких ставках меньше). ETF на GPW считаются с той же доходностью, что IWDA/CSPX
-      (TER сопоставимы), спреды биржи и TER золотых ETF не учтены.
+      IKZE в прошлые годы были ниже — здесь используется лимит 2027 (на ryczałcie — для JDG). Сборы и налоги за год
+      списываются из следующего взноса, вычет IKZE вкладывается со следующим взносом по тем же 40/60. Alior: акция
+      0 zł — только на первый взнос, дальше 0,29% (мин. ≈21 zł за сделку) и курсовая маржа около 0,2% при покупке и
+      продаже. Зарубежные ETF — IWDA, CSPX и iShares Physical Gold (TER 0,12%). ETF на GPW, которых 15 лет назад ещё не
+      было, смоделированы: PLN-хедж = доходность индекса в долларах плюс разница ставок 3M PLN − USD (FRED/OECD),
+      минус TER (PZU MSCI World 0,6%, PZU Gold 0,4%). Спреды бирж и ошибка следования фондов не учтены. Налог OKI —
+      0,85% все годы (с 2028 он будет равен 19% ставки NBP, т.е. при низких ставках меньше).
     </p>
     <p style="margin-top: 8px">Источники:</p>
     <ul class="sources">
@@ -198,11 +330,41 @@ const pitLabel = computed(() => PIT_RATES.find((p) => p.value === pit.value).lab
 </template>
 
 <style scoped>
-.pit {
+.controls {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px 14px;
   flex-wrap: wrap;
+  margin-top: 10px;
+}
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.check input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--series-1);
+}
+.income {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.income input {
+  width: 110px;
+  font: inherit;
+  padding: 4px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+}
+.verdict {
+  font-size: 15px;
 }
 .seg {
   display: inline-flex;
@@ -279,6 +441,15 @@ const pitLabel = computed(() => PIT_RATES.find((p) => p.value === pit.value).lab
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+.example {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+.example h4 {
+  margin: 0 0 6px;
+  font-size: 14px;
 }
 .structs,
 .facts {
