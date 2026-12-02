@@ -19,6 +19,7 @@ import ReturnsHeatmap from './components/ReturnsHeatmap.vue'
 import Episodes from './components/Episodes.vue'
 import CurrencySection from './components/CurrencySection.vue'
 import EdoSection from './components/EdoSection.vue'
+import AccountsSection from './components/AccountsSection.vue'
 import RiskMatrix from './components/RiskMatrix.vue'
 import CorrelationTable from './components/CorrelationTable.vue'
 import ModeSwitch from './components/ModeSwitch.vue'
@@ -212,6 +213,17 @@ const lastMonth = monthLabel(sims.none.months[last])
       <EdoSection :sim="sim" />
     </section>
 
+    <section class="section" id="accounts">
+      <header>
+        <h2>Где держать: IKE, IKZE, OKI и комиссии</h2>
+        <p>
+          Один и тот же портфель в разных «обёртках»: PKO Super IKE, Alior IKE для ETF плюс отдельный счёт для EDO,
+          или без IKE совсем. Считается по тарифам и законам на конец 2026 года.
+        </p>
+      </header>
+      <AccountsSection :ideal="sims.none.total[last]" />
+    </section>
+
     <section class="section">
       <header>
         <h2>Допущения и источники</h2>
@@ -240,8 +252,8 @@ const lastMonth = monthLabel(sims.none.months[last])
             серию (без льготной цены обмена 99,90 zł).
           </li>
           <li>
-            Всё до налогов: налог Белки 19% и комиссии брокера не учтены. При продаже налог платится с прибыли. Внутри
-            IKE/IKZE его можно избежать или уменьшить.
+            Все графики выше — до налогов и комиссий брокера. Как они меняют результат в разных счетах (IKE, IKZE, OKI,
+            обычный счёт), посчитано в разделе <a href="#accounts">«Где держать»</a>.
           </li>
           <li>
             Горизонт — до пенсии, досрочное изъятие не планируется. В крайнем случае деньги доступны: ETF и золото

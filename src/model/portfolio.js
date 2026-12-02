@@ -31,18 +31,19 @@ export const PRICES_LOCAL = {
 
 // Взнос делается по закрытию декабря → это «январская» покупка следующего года.
 export const CONTRIBUTION_IDX = M.map((m, i) => (monthOf(i) === 12 ? i : -1)).filter((i) => i >= 0)
-const contributionAt = (i) => (CONTRIBUTION_IDX.includes(i) ? (i === 0 ? START_AMOUNT : YEARLY_AMOUNT) : 0)
+export const contributionAt = (i) => (CONTRIBUTION_IDX.includes(i) ? (i === 0 ? START_AMOUNT : YEARLY_AMOUNT) : 0)
 
 /**
  * Значение транша EDO в каждом месяце.
  * Внутри года проценты начисляются линейно (простые проценты от капитализированной суммы),
  * в годовщину — капитализируются. Через 10 лет транш «перекатывается» в новую январскую серию.
  */
-function edoTranche(buyIdx, amount) {
+export function edoTranche(buyIdx, amount, { taxRate = 0 } = {}) {
   const values = new Array(N).fill(0)
   const nominal = new Array(N).fill(0) // номинал облигаций в текущей серии (для расчёта комиссии)
   const series = new Array(N).fill(0) // год текущей серии
   const period = new Array(N).fill(0) // номер процентного периода (0..9)
+  const taxPaid = new Array(N).fill(0) // налог, удержанный при погашении (вне IKE/IKZE/OKI)
   let base = amount
   let seriesYear = yearOf(buyIdx) + 1 // покупка в январе
   let seriesStart = buyIdx
@@ -52,6 +53,10 @@ function edoTranche(buyIdx, amount) {
     if (elapsed === 120) {
       // погашение (капитализация 10-го года) и реинвестиция в новую серию того же января
       base *= 1 + edoRate(seriesYear, 9)
+      if (taxRate > 0) {
+        taxPaid[i] = (base - nom) * taxRate
+        base -= taxPaid[i]
+      }
       nom = base
       seriesYear = yearOf(i) + 1
       seriesStart = i
@@ -65,7 +70,7 @@ function edoTranche(buyIdx, amount) {
     series[i] = seriesYear
     period[i] = k
   }
-  return { values, nominal, series, period }
+  return { values, nominal, series, period, taxPaid }
 }
 
 export const edoTrancheValues = (buyIdx, amount) => edoTranche(buyIdx, amount).values
