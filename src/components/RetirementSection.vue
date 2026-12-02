@@ -2,49 +2,54 @@
 import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import EChart from './EChart.vue'
 import { useTheme, baseChart, valueAxis } from '../composables/theme.js'
-import { simulate, weightsLabel, START_AMOUNT, YEARLY_AMOUNT, CONTRIBUTION_IDX } from '../model/portfolio.js'
-import { runRetirement, safeMonthly, splitContributions, WRAPPERS, RULES, MAX_AGE, HIST_YEARS, EDO_MARGIN } from '../model/retirement.js'
+import { simulate, weightsLabel, START_AMOUNT, YEARLY_AMOUNT, MAX_YEARS, startYearOf } from '../model/portfolio.js'
+import { MARKET } from '../data/market.js'
+import { runRetirement, safeMonthly, splitContributions, HIST_YEARS, WRAPPERS, RULES, MAX_AGE, EDO_MARGIN } from '../model/retirement.js'
 import { PRESETS } from '../data/presets.js'
 import { SKALA, LIMITS_2027 } from '../data/accounts.js'
-import { pln, kpln, pct, monthLabel } from '../format.js'
+import { pln, kpln, pct, monthLabel, yearsWord } from '../format.js'
 
 const props = defineProps({ weights: Object, mode: String })
+const savedYears = defineModel('savedYears', { type: Number, default: 15 })
 const t = useTheme()
 
-const HAIRCUTS = [
-  { key: 0, label: 'Как в 2012–2025' },
-  { key: 0.03, label: 'Скромнее: акции −3 п.п.' },
-  { key: 0.06, label: 'Плохо: акции −6 п.п.' },
-]
-const MAX_SAVED = CONTRIBUTION_IDX.length
+const MAX_SAVED = MAX_YEARS
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round(Number(v) || 0)))
+const setSavedYears = (v) => (savedYears.value = clamp(v, 1, MAX_SAVED))
 
 // Параметры запоминаются в браузере (только удобство)
 const KEY = 'portfel.retire'
-const DEFAULTS = { age: 60, savedYears: MAX_SAVED, start: START_AMOUNT, yearly: YEARLY_AMOUNT, monthly: 4000, targetAge: 90, wrapper: 'ike', haircut: 0.03, zus: 0, zusAge: 65 }
+const DEFAULTS = { age: 60, start: START_AMOUNT, yearly: YEARLY_AMOUNT, monthly: 4000, targetAge: 90, wrapper: 'ike', haircut: 0.03, zus: 0, zusAge: 65 }
 let saved = {}
 try {
   saved = JSON.parse(localStorage.getItem(KEY)) || {}
 } catch {}
 const f = reactive({ ...DEFAULTS, ...saved })
-watch(f, (v) => {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(v))
-  } catch {}
-})
-const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round(Number(v) || 0)))
+watch(
+  [f, savedYears],
+  ([v, sy]) => {
+    try {
+      localStorage.setItem(KEY, JSON.stringify({ ...v, savedYears: sy }))
+    } catch {}
+  },
+)
 const setNum = (key, v, lo, hi) => (f[key] = clamp(v, lo, hi))
 
-const startYear = computed(() => Number(simulate().months[CONTRIBUTION_IDX[MAX_SAVED - f.savedYears]].slice(0, 4)) + 1)
-const today = computed(() => {
-  const m = simulate().months
-  return m[m.length - 1]
-})
+const startYear = computed(() => startYearOf(savedYears.value))
+const today = MARKET.months[MARKET.months.length - 1]
+const hist = HIST_YEARS
+const histSpan = `${hist[0].year}–${hist[hist.length - 1].year}`
+const haircuts = [
+  { key: 0, label: `Как в ${histSpan}` },
+  { key: 0.03, label: 'Скромнее: акции −3 п.п.' },
+  { key: 0.06, label: 'Плохо: акции −6 п.п.' },
+]
 
-const split = computed(() => splitContributions(f.wrapper, f.start, f.yearly, f.savedYears))
+const split = computed(() => splitContributions(f.wrapper, f.start, f.yearly, savedYears.value))
 const basis = computed(() => split.value.ike + split.value.ikze + split.value.taxable)
 
 function paramsFor(weights) {
-  const s = simulate(weights, props.mode, { startYears: f.savedYears, start: f.start, yearly: f.yearly })
+  const s = simulate(weights, props.mode, { startYears: savedYears.value, start: f.start, yearly: f.yearly })
   return {
     capital: s.total[s.total.length - 1],
     basis: basis.value,
@@ -56,7 +61,7 @@ function paramsFor(weights) {
     haircut: f.haircut,
     zus: f.zus,
     zusAge: f.zusAge,
-    savedYears: f.savedYears,
+    savedYears: savedYears.value,
   }
 }
 
@@ -76,16 +81,16 @@ const splitNote = computed(() => {
   return `Взносы: ${parts.join(', ')}${over}. Лимиты 2027: IKE ${pln(LIMITS_2027.ike)}, IKZE для JDG ${pln(LIMITS_2027.ikzeSelfEmployed)} в год.`
 })
 const isEarly = computed(
-  () => (f.wrapper !== 'taxable' && f.age < RULES.ikeAge) || (f.wrapper === 'ikze' && f.age < RULES.ikzeAge) || f.savedYears < RULES.minYears,
+  () => (f.wrapper !== 'taxable' && f.age < RULES.ikeAge) || (f.wrapper === 'ikze' && f.age < RULES.ikzeAge) || savedYears.value < RULES.minYears,
 )
-const worstEquityYear = Math.min(...HIST_YEARS.map((h) => h.r.sp500))
+const worstEquityYear = Math.min(...hist.map((h) => h.r.sp500))
 
 // Таблица пресетов тяжелее (подбор безопасной суммы для каждого) — пересчитываем с небольшой задержкой
 const presetRows = shallowRef([])
 const busy = ref(false)
 let timer
 watch(
-  () => [JSON.stringify(f), props.mode],
+  () => [JSON.stringify(f), savedYears.value, props.mode],
   () => {
     busy.value = true
     clearTimeout(timer)
@@ -103,14 +108,6 @@ watch(
 const isActive = (w) => Object.keys(w).every((k) => Math.abs((props.weights[k] || 0) - w[k]) < 1e-9)
 
 // --- подписи ---
-function yearsWord(n) {
-  const a = Math.abs(Math.floor(n)) % 100
-  const b = a % 10
-  if (a > 10 && a < 20) return 'лет'
-  if (b === 1) return 'год'
-  if (b >= 2 && b <= 4) return 'года'
-  return 'лет'
-}
 const horizon = computed(() => MAX_AGE - f.age)
 const untilAge = (lasted) => (lasted >= horizon.value - 1e-9 ? `${MAX_AGE}+` : String(Math.floor(f.age + lasted)))
 const lastFor = (lasted) =>
@@ -119,11 +116,11 @@ const lastFor = (lasted) =>
 // --- ранний выход: что происходит со счетами ---
 const early = computed(() => {
   const items = []
-  const ok = f.savedYears >= RULES.minYears
+  const ok = savedYears.value >= RULES.minYears
   if (!ok && f.wrapper !== 'taxable')
     items.push({
       bad: true,
-      text: `Взносы были только в ${f.savedYears} ${yearsWord(f.savedYears)} — меньше ${RULES.minYears} календарных лет. Льготы IKE и IKZE не действуют ни в каком возрасте: любая выплата считается досрочным возвратом (zwrot) с налогом.`,
+      text: `Взносы были только в ${savedYears.value} ${yearsWord(savedYears.value)} — меньше ${RULES.minYears} календарных лет. Льготы IKE и IKZE не действуют ни в каком возрасте: любая выплата считается досрочным возвратом (zwrot) с налогом.`,
     })
   if (f.wrapper !== 'taxable' && f.age < RULES.ikeAge)
     items.push({
@@ -234,10 +231,14 @@ const option = computed(() => {
       <label class="fld">
         <span class="small muted">Сколько лет копили</span>
         <span class="in">
-          <input type="range" min="1" :max="MAX_SAVED" :value="f.savedYears" @change="setNum('savedYears', $event.target.value, 1, MAX_SAVED)" />
-          <b class="num">{{ f.savedYears }}</b>
+          <input type="range" min="1" :max="MAX_SAVED" :value="savedYears" @change="setSavedYears($event.target.value)" />
+          <b class="num">{{ savedYears }}</b>
         </span>
-        <span class="small muted">с января {{ startYear }}; данных раньше 2012 года пока нет</span>
+        <span class="small muted">
+          с января {{ startYear }};
+          <template v-if="savedYears > 15">2002–2011 по прокси-рядам и модели EDO — пересчитывается вся страница</template>
+          <template v-else>больше 15 лет — подключаются данные 2002–2011 (до {{ MAX_SAVED }} лет) для всей страницы</template>
+        </span>
       </label>
       <label class="fld">
         <span class="small muted">Снимать в месяц, в сегодняшних злотых</span>
@@ -259,7 +260,7 @@ const option = computed(() => {
       <div class="fld">
         <span class="small muted">Будущие доходности</span>
         <div class="seg" role="radiogroup" aria-label="Ожидания от акций">
-          <button v-for="h in HAIRCUTS" :key="h.key" type="button" role="radio" :aria-checked="f.haircut === h.key" :class="{ active: f.haircut === h.key }" @click="f.haircut = h.key">{{ h.label }}</button>
+          <button v-for="h in haircuts" :key="h.key" type="button" role="radio" :aria-checked="f.haircut === h.key" :class="{ active: f.haircut === h.key }" @click="f.haircut = h.key">{{ h.label }}</button>
         </div>
       </div>
       <label class="fld">
@@ -363,21 +364,21 @@ const option = computed(() => {
       в начале пенсии (риск последовательности доходностей) бьёт сильнее, потому что продавать приходится на дне.
     </p>
     <p class="small warn-note">
-      <b>⚠ Осторожно с рискованными пресетами.</b> Будущее здесь собрано из годов 2012–2025, а худший год акций в
-      злотых за это время — всего {{ pct(worstEquityYear, true) }}. Обвалов вроде 2008 года (S&P 500 −37% в долларах) или
-      2000–2002 в этих данных нет, поэтому «Агрессивный» и «S&P + золото» здесь выглядят надёжнее, чем есть. Что
-      такие обвалы делают с портфелем — в <a href="#stress">стресс-тесте</a>.
+      <b>⚠ Будущее собрано из {{ histSpan }}.</b> В выборке есть обвалы 2002 и 2008 годов, рост золота и укрепление
+      злотого 2004–2008. Худший год S&P 500 в злотых — {{ pct(worstEquityYear, true) }}, а не −37%, как в 2008 году в долларах:
+      тогда падение смягчил ослабевший злотый. Если злотый в следующий кризис не ослабнет, удар будет сильнее —
+      это видно в <a href="#stress">стресс-тесте</a>. Годы до 2009–2010 посчитаны по прокси-фондам (SPY, EFA, IEV, WIG).
     </p>
   </div>
 
   <p class="small muted method">
     Как считается: пенсия начинается сегодня ({{ monthLabel(today) }}) с капиталом, который получился бы при выбранных долях и режиме
-    ребалансировки за последние {{ f.savedYears }} {{ yearsWord(f.savedYears) }} накоплений. Будущее неизвестно, поэтому каждый
-    будущий год — случайный реальный год {{ HIST_YEARS[0].year }}–{{ HIST_YEARS[HIST_YEARS.length - 1].year }} целиком: доходности всех
+    ребалансировки за последние {{ savedYears }} {{ yearsWord(savedYears) }} накоплений. Будущее неизвестно, поэтому каждый
+    будущий год — случайный реальный год {{ histSpan }} целиком: доходности всех
     активов в злотых и инфляция того же года; 1000 таких сценариев. Деньги снимаются раз в год в начале года, после
     этого портфель возвращается к целевым долям. EDO в будущем — инфляция прошлого года + маржа {{ pct(EDO_MARGIN) }}.
     Не учтены комиссии брокера и досрочного выкупа EDO, плата за счёт, налог OKI; вычет IKZE при взносах не добавлен к
-    капиталу. «Скромнее» и «плохо» снижают доходность акций каждого года — 2012–2025 были для них необычно удачными.
+    капиталу. Годы будущего не зависят от того, сколько лет вы копили: срок накоплений меняет только капитал. «Скромнее» и «плохо» снижают доходность акций каждого года.
   </p>
 </template>
 

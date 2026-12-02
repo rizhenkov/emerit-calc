@@ -1,7 +1,16 @@
 import { MARKET } from '../data/market.js'
 import { edoEarlyFee } from '../data/edo.js'
 import { TARIFF, LIMITS_2027, ETF_LINES, ikzeRefund, ikzeLimit } from '../data/accounts.js'
-import { CONTRIBUTION_IDX, contributionAt, edoTranche, DEFAULT_WEIGHTS, MARKET_KEYS } from './portfolio.js'
+import {
+  CONTRIBUTION_IDX,
+  DEFAULT_YEARS,
+  MAX_YEARS,
+  START_AMOUNT,
+  YEARLY_AMOUNT,
+  edoTranche,
+  DEFAULT_WEIGHTS,
+  MARKET_KEYS,
+} from './portfolio.js'
 import { VENUE_PRICES } from './instruments.js'
 
 const N = MARKET.months.length
@@ -42,8 +51,11 @@ const commissionOf = (c, amount, yearNo = Infinity) =>
  */
 export function simulateStructure(
   struct,
-  { tax: taxRegime = { regime: 'ryczalt', rate: 0.12 }, prices = VENUE_PRICES, weights = DEFAULT_WEIGHTS } = {},
+  { tax: taxRegime = { regime: 'ryczalt', rate: 0.12 }, prices = VENUE_PRICES, weights = DEFAULT_WEIGHTS, startYears = DEFAULT_YEARS } = {},
 ) {
+  const years = Math.min(MAX_YEARS, Math.max(1, Math.round(startYears)))
+  const startCiPos = MAX_YEARS - years
+  const offset = CONTRIBUTION_IDX[startCiPos]
   const W = { edo: 0, ...Object.fromEntries(MARKET_KEYS.map((k) => [k, 0])), ...weights }
   const MARKET_W = MARKET_KEYS.reduce((s, k) => s + W[k], 0)
   // Обмен валюты не нужен для ETF в злотых (польские акции на GPW)
@@ -96,12 +108,12 @@ export function simulateStructure(
     return due
   }
 
-  for (let i = 0; i < N; i++) {
+  for (let i = offset; i < N; i++) {
     edoValue[i] = edoAt(i)
-    const c = contributionAt(i)
+    const c = CONTRIBUTION_IDX.includes(i) ? (i === offset ? START_AMOUNT : YEARLY_AMOUNT) : 0
     if (c > 0) {
       let cash = c
-      if (i > 0) cash -= periodCosts(lastCi, i)
+      if (i > offset) cash -= periodCosts(lastCi, i)
       cash += pendingRefund
       refunds += pendingRefund
       pendingRefund = 0
@@ -129,7 +141,7 @@ export function simulateStructure(
         for (const k of MARKET_KEYS) {
           const amt = (legAmt * W[k]) / MARKET_W
           if (amt <= 0) continue
-          const com = commissionOf(leg.costs, amt, CONTRIBUTION_IDX.indexOf(i))
+          const com = commissionOf(leg.costs, amt, CONTRIBUTION_IDX.indexOf(i) - startCiPos)
           const fx = fxOf(leg, k, amt)
           cost.commissions += com
           cost.fx += fx
@@ -210,7 +222,7 @@ export function simulateStructure(
     key: struct.key,
     net: cash,
     gross: grossValue[LAST],
-    grossValue,
+    grossValue: grossValue.slice(offset),
     edoFinal: edoValue[LAST],
     legs: legsOut,
     ikzeYear,
@@ -220,6 +232,6 @@ export function simulateStructure(
     tax,
     taxTotal,
     refunds,
-    contributed: CONTRIBUTION_IDX.reduce((s, i) => s + contributionAt(i), 0),
+    contributed: START_AMOUNT + (years - 1) * YEARLY_AMOUNT,
   }
 }

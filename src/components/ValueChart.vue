@@ -77,7 +77,7 @@ const option = computed(() => {
         <span><i class="line-key dashed" style="border-color: var(--series-ink)" />Внесено + инфляция PL</span>
       </div>
     </div>
-    <EChart :option="option" :height="420" label="Стоимость портфеля по активам с 2012 года" />
+    <EChart :option="option" :height="420" :label="`Стоимость портфеля по активам с ${Number(sim.months[0].slice(0, 4)) + 1} года`" />
     <p class="small muted" style="margin-top: 8px">
       Пунктир — сколько стоили бы взносы, если бы просто сохраняли покупательную способность. Всё, что выше
       пунктира, — реальный заработок сверх польской инфляции.

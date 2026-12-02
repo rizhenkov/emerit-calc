@@ -44,7 +44,12 @@ export const LOCAL_CURRENCY = { world: 'EUR', sp500: 'USD', gold: 'USD', europe:
 
 // Взнос делается по закрытию декабря → это «январская» покупка следующего года.
 export const CONTRIBUTION_IDX = M.map((m, i) => (monthOf(i) === 12 ? i : -1)).filter((i) => i >= 0)
-export const contributionAt = (i) => (CONTRIBUTION_IDX.includes(i) ? (i === 0 ? START_AMOUNT : YEARLY_AMOUNT) : 0)
+export const MAX_YEARS = CONTRIBUTION_IDX.length
+export const DEFAULT_YEARS = 15
+export const startYearOf = (years = DEFAULT_YEARS) => {
+  const y = Math.min(MAX_YEARS, Math.max(1, Math.round(years)))
+  return yearOf(CONTRIBUTION_IDX[MAX_YEARS - y]) + 1
+}
 
 /**
  * Значение транша EDO в каждом месяце.
@@ -130,27 +135,26 @@ export const KEYS = ['edo', ...MARKET_KEYS]
  * Симуляция портфеля.
  * mode: 'none' — взнос по весам; 'contrib' — взнос в отстающие части; 'full' — ежегодно точно к весам с продажами.
  * Ребалансировка делается раз в год, в момент январского взноса.
- */
-/**
- * startYears — сколько последних январских взносов делалось (1–15). По умолчанию все 15, с января 2012.
- * Например, 10 — первый взнос в январе 2017, до этого портфеля нет.
+ * startYears — сколько последних январских взносов делалось (1–25). По умолчанию 15 (2012–2026).
  * start — первый взнос, yearly — каждый следующий январский.
  */
 export function simulate(
   weights = DEFAULT_WEIGHTS,
   mode = 'none',
-  { startYears = CONTRIBUTION_IDX.length, start = START_AMOUNT, yearly = YEARLY_AMOUNT } = {},
+  { startYears = DEFAULT_YEARS, start = START_AMOUNT, yearly = YEARLY_AMOUNT } = {},
 ) {
-  const startIdx = CONTRIBUTION_IDX[Math.max(0, CONTRIBUTION_IDX.length - startYears)]
+  const years = Math.min(MAX_YEARS, Math.max(1, Math.round(startYears)))
+  const offset = CONTRIBUTION_IDX[MAX_YEARS - years]
+  const len = N - offset
   // Первый взнос — начальная сумма, дальше каждый январь — годовой взнос
-  const contrib = (i) => (i < startIdx || !CONTRIBUTION_IDX.includes(i) ? 0 : i === startIdx ? start : yearly)
+  const contrib = (i) => (i < offset || !CONTRIBUTION_IDX.includes(i) ? 0 : i === offset ? start : yearly)
   const w = { ...Object.fromEntries(KEYS.map((k) => [k, 0])), ...weights }
   const values = Object.fromEntries(KEYS.map((k) => [k, []]))
-  const flows = Object.fromEntries(KEYS.map((k) => [k, new Array(N).fill(0)]))
-  const fees = new Array(N).fill(0)
-  const sold = new Array(N).fill(0)
+  const flows = Object.fromEntries(KEYS.map((k) => [k, new Array(len).fill(0)]))
+  const fees = new Array(len).fill(0)
+  const sold = new Array(len).fill(0)
   const units = Object.fromEntries(MARKET_KEYS.map((k) => [k, 0]))
-  const tranches = [] // { buyIdx, amount, unit (траш на 1 zł), scale }
+  const tranches = [] // { buyIdx, amount, unit (транш на 1 zł), scale }
   const contributed = []
   let cum = 0
 
@@ -178,7 +182,8 @@ export function simulate(
     return fee
   }
 
-  for (let i = 0; i < N; i++) {
+  for (let i = offset; i < N; i++) {
+    const idx = i - offset
     const c = contrib(i)
     if (c > 0) {
       cum += c
@@ -207,32 +212,37 @@ export function simulate(
 
       for (const k of MARKET_KEYS) units[k] += (buy[k] - sell[k]) / PRICES_PLN[k][i]
       if (buy.edo > 0.005) tranches.push({ buyIdx: i, amount: buy.edo, unit: edoTranche(i, 1), scale: buy.edo })
-      for (const k of KEYS) flows[k][i] = buy[k] - sell[k]
-      fees[i] = fee
-      sold[i] = KEYS.reduce((s, k) => s + sell[k], 0)
+      for (const k of KEYS) flows[k][idx] = buy[k] - sell[k]
+      fees[idx] = fee
+      sold[idx] = KEYS.reduce((s, k) => s + sell[k], 0)
     }
-    for (const k of KEYS) values[k][i] = valueAt(k, i)
+    for (const k of KEYS) values[k][idx] = valueAt(k, i)
     contributed.push(cum)
   }
-  const total = M.map((_, i) => KEYS.reduce((s, k) => s + values[k][i], 0))
+  const months = M.slice(offset)
+  const total = months.map((_, idx) => KEYS.reduce((s, k) => s + values[k][idx], 0))
 
   // Доходность, взвешенная по времени (TWR) — без влияния взносов и перекладываний.
-  // values[i] уже содержит сделки месяца i, поэтому вычитаем потоки перед делением; комиссия — это убыток.
+  // values[idx] уже содержит сделки месяца, поэтому вычитаем потоки перед делением; комиссия — это убыток.
   const twr = [1]
   // Для рыночной части, которой (пока) нет в портфеле, берём доходность самой цены — чтобы актив можно было сравнивать
   const sleeveTwr = Object.fromEntries(KEYS.map((k) => [k, [1]]))
-  for (let i = 1; i < N; i++) {
-    twr.push(total[i - 1] > 0 ? twr[i - 1] * ((total[i] - contrib(i)) / total[i - 1]) : 1)
+  for (let i = offset + 1; i < N; i++) {
+    const idx = i - offset
+    twr.push(total[idx - 1] > 0 ? twr[idx - 1] * ((total[idx] - contrib(i)) / total[idx - 1]) : 1)
     for (const k of KEYS) {
-      const prev = values[k][i - 1]
-      const r = prev > 0 ? (values[k][i] - flows[k][i]) / prev : k === 'edo' ? 1 : PRICES_PLN[k][i] / PRICES_PLN[k][i - 1]
-      sleeveTwr[k].push(sleeveTwr[k][i - 1] * r)
+      const prev = values[k][idx - 1]
+      const r = prev > 0 ? (values[k][idx] - flows[k][idx]) / prev : k === 'edo' ? 1 : PRICES_PLN[k][i] / PRICES_PLN[k][i - 1]
+      sleeveTwr[k].push(sleeveTwr[k][idx - 1] * r)
     }
   }
   return {
     mode,
+    years,
+    startAmount: start,
+    yearlyAmount: yearly,
     weights: w,
-    months: M,
+    months,
     values,
     total,
     contributed,
@@ -248,14 +258,16 @@ export function simulate(
 }
 
 // Индекс CPI (ноябрь к ноябрю) — для «вклады в сегодняшних злотых»
-export function inflationAdjustedContributions() {
+export function inflationAdjustedContributions(startYears = DEFAULT_YEARS, start = START_AMOUNT, yearly = YEARLY_AMOUNT) {
+  const years = Math.min(MAX_YEARS, Math.max(1, Math.round(startYears)))
+  const offset = CONTRIBUTION_IDX[MAX_YEARS - years]
   // стоимость каждого взноса, проиндексированная инфляцией до текущего месяца
   const out = []
-  for (let i = 0; i < N; i++) {
+  for (let i = offset; i < N; i++) {
     let sum = 0
     for (const ci of CONTRIBUTION_IDX) {
-      if (ci > i) continue
-      const amount = ci === 0 ? START_AMOUNT : YEARLY_AMOUNT
+      if (ci < offset || ci > i) continue
+      const amount = ci === offset ? start : yearly
       let f = 1
       // целые годы инфляции + линейная доля текущего года
       const months = i - ci
@@ -285,8 +297,15 @@ export function xirr(flows) {
 }
 
 export function portfolioXirr(sim) {
-  const flows = CONTRIBUTION_IDX.map((i) => ({ t: i / 12, v: -(i === 0 ? START_AMOUNT : YEARLY_AMOUNT) }))
-  flows.push({ t: (N - 1) / 12, v: sim.total[N - 1] })
+  const len = sim.months.length
+  const offset = N - len
+  const startAmt = sim.startAmount ?? START_AMOUNT
+  const yearlyAmt = sim.yearlyAmount ?? YEARLY_AMOUNT
+  const flows = CONTRIBUTION_IDX.filter((i) => i >= offset).map((i) => ({
+    t: (i - offset) / 12,
+    v: -(i === offset ? startAmt : yearlyAmt),
+  }))
+  flows.push({ t: (len - 1) / 12, v: sim.total[len - 1] })
   return xirr(flows)
 }
 
@@ -309,11 +328,13 @@ export function maxDrawdown(index) {
 
 // Годовые доходности (декабрь → декабрь); последний год — с начала года.
 export function calendarReturns(index) {
+  const offset = N - index.length
   const res = []
   for (const ci of CONTRIBUTION_IDX) {
+    if (ci < offset) continue
     const end = Math.min(ci + 12, N - 1)
     if (end <= ci) continue
-    res.push({ year: yearOf(ci) + 1, ytd: ci + 12 > N - 1, r: index[end] / index[ci] - 1 })
+    res.push({ year: yearOf(ci) + 1, ytd: ci + 12 > N - 1, r: index[end - offset] / index[ci - offset] - 1 })
   }
   return res
 }

@@ -5,7 +5,7 @@ import { PRICES_PLN, MARKET_KEYS } from './portfolio.js'
 
 /*
  * Пенсия начинается «сегодня» (последний месяц данных). Будущего в данных нет, поэтому
- * каждый будущий год — случайно выбранный реальный год 2012–2025 целиком (бутстрэп по годам):
+ * каждый будущий год — случайно выбранный реальный год 2002–2025 целиком (бутстрэп по годам):
  * его доходности всех активов в злотых и его инфляция. Так сохраняются связи между активами,
  * курсом и инфляцией внутри года. Подход как в исторических пенсионных калькуляторах
  * (FIRECalc, cFIREsim, исследование «правила 4%»), только на коротком окне данных.
@@ -14,7 +14,6 @@ import { PRICES_PLN, MARKET_KEYS } from './portfolio.js'
 export const MAX_AGE = 100
 export const PATHS = 1000
 export const EDO_MARGIN = 0.015 // средняя маржа январских серий 2012–2026 ≈ 1,6%; берём чуть осторожнее
-const CPI_NOV_2011 = 4.8 // GUS, ноябрь 2011 к ноябрю 2010: ставка EDO на 2012 год
 export const EQUITY = ['world', 'sp500', 'europe', 'poland']
 
 // Возраст и условия IKE/IKZE (ustawa o IKE i IKZE)
@@ -25,18 +24,20 @@ export const RULES = {
   minYears: 5, // взносы минимум в 5 календарных годах
 }
 
-// Реальные годы, из которых собирается будущее
+// Реальные годы, из которых собирается будущее (2002–2025)
 const decIdx = (y) => MARKET.months.indexOf(`${y}-12`)
-export const HIST_YEARS = []
-for (let y = 2012; y <= 2025; y++) {
+export const ALL_HIST_YEARS = []
+for (let y = 2002; y <= 2025; y++) {
   const a = decIdx(y - 1)
   const b = decIdx(y)
   const r = Object.fromEntries(MARKET_KEYS.map((k) => [k, PRICES_PLN[k][b] / PRICES_PLN[k][a] - 1]))
   // EDO: инфляция прошлого ноября (отрицательная = 0) + маржа — так считается ставка следующего года
-  const prevCpi = y === 2012 ? CPI_NOV_2011 : CPI_NOV[y - 1]
-  r.edo = Math.max(prevCpi, 0) / 100 + EDO_MARGIN
-  HIST_YEARS.push({ year: y, r, cpi: CPI_NOV[y] / 100 })
+  r.edo = Math.max(CPI_NOV[y - 1], 0) / 100 + EDO_MARGIN
+  ALL_HIST_YEARS.push({ year: y, r, cpi: CPI_NOV[y] / 100 })
 }
+// Будущее всегда собирается из всех лет — независимо от того, сколько лет человек копил:
+// срок накоплений влияет на капитал, но не на то, каким будет рынок дальше.
+export const HIST_YEARS = ALL_HIST_YEARS
 
 // Детерминированный генератор — чтобы цифры не прыгали при каждом пересчёте
 function mulberry32(seed) {
@@ -50,7 +51,7 @@ function mulberry32(seed) {
 }
 const SEQ_LEN = MAX_AGE - 30
 const rand = mulberry32(20260)
-const SEQ = Array.from({ length: PATHS }, () => Uint8Array.from({ length: SEQ_LEN }, () => Math.floor(rand() * HIST_YEARS.length)))
+const SEQ_U = Array.from({ length: PATHS }, () => Float64Array.from({ length: SEQ_LEN }, () => rand()))
 
 // Где лежат деньги: доли капитала и взносов по счетам
 export const WRAPPERS = [
@@ -120,8 +121,9 @@ function grossFor(type, net, age, profit, other, rulesOk) {
 export function runRetirement(p, { detail = false } = {}) {
   const horizon = MAX_AGE - p.age
   const rulesOk = p.savedYears >= RULES.minYears
+  const hist = HIST_YEARS
   // Годовая доходность портфеля при ежегодной ребалансировке к целевым долям
-  const yearR = HIST_YEARS.map((h) =>
+  const yearR = hist.map((h) =>
     Object.entries(p.weights).reduce((s, [k, w]) => s + w * (h.r[k] + (EQUITY.includes(k) ? -p.haircut : 0)), 0),
   )
   const legTpl = legsOf(p.split)
@@ -156,13 +158,13 @@ export function runRetirement(p, { detail = false } = {}) {
       taxTotal += tax / infl
       withdrawnTotal += need / infl
       if (age < RULES.ikzeAge) taxEarly += tax / infl
-      const yi = SEQ[s][t]
+      const yi = Math.floor(SEQ_U[s][t] * hist.length)
       const r = yearR[yi]
       legs.forEach((l, i) => {
         if (l.v > 0) l.b -= (l.b * g[i]) / l.v
         l.v = (l.v - g[i]) * (1 + r)
       })
-      infl *= 1 + HIST_YEARS[yi].cpi
+      infl *= 1 + hist[yi].cpi
       if (real) real[t + 1][s] = legs.reduce((a, l) => a + l.v, 0) / infl
     }
     lasted[s] = done

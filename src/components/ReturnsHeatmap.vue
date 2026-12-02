@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { calendarReturns, ASSETS } from '../model/portfolio.js'
-import { pct } from '../format.js'
+import { pct, yearsWord } from '../format.js'
 
 const props = defineProps({ sim: Object })
 
@@ -17,7 +17,6 @@ const rows = computed(() => {
 })
 const years = computed(() => rows.value[0].data)
 const redYears = computed(() => rows.value[0].data.filter((y) => y.r < 0))
-const yearsWord = (n) => (n === 1 ? 'год' : n < 5 ? 'года' : 'лет')
 
 // Дивергентная шкала: красный ← серый → синий, насыщенность по модулю (кап 40%)
 function cellStyle(r) {
@@ -57,7 +56,7 @@ function cellStyle(r) {
     </div>
     <p class="small muted" style="margin-top: 8px">
       В 2022, когда акции в PLN потеряли около 12%, EDO и золото дали по +7–8%. В 2013, когда золото упало на 30%,
-      акции выросли на 25–31%. Части портфеля редко проваливаются одновременно — поэтому у портфеля за 15 лет
+      акции выросли на 25–31%. Части портфеля редко проваливаются одновременно — поэтому у портфеля за {{ years.length }} {{ yearsWord(years.length) }}
       <template v-if="redYears.length">
         всего {{ redYears.length }} «красный» {{ yearsWord(redYears.length) }}:
         {{ redYears.map((y) => `${y.year} (${pct(y.r, true)})`).join(', ') }}.

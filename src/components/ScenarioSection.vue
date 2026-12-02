@@ -8,18 +8,25 @@ import { pln, kpln, pct, monthLabel } from '../format.js'
 const props = defineProps({ sim: Object })
 const t = useTheme()
 
-// «Всё в один актив» от режима ребалансировки не зависит — считаем один раз
-const SINGLE = [
-  { key: 'edo', name: '100% EDO', token: 'series-1', sim: simulate({ edo: 1 }) },
-  { key: 'world', name: '100% MSCI World', token: 'series-2', sim: simulate({ world: 1 }) },
-  { key: 'sp500', name: '100% S&P 500', token: 'series-3', sim: simulate({ sp500: 1 }) },
-  { key: 'gold', name: '100% золото', token: 'series-4', sim: simulate({ gold: 1 }) },
-  { key: 'europe', name: '100% MSCI Europe', token: 'series-5', sim: simulate({ europe: 1 }) },
-  { key: 'poland', name: '100% Польша WIG20', token: 'series-6', sim: simulate({ poland: 1 }) },
+const SINGLE_DEFS = [
+  { key: 'edo', name: '100% EDO', token: 'series-1' },
+  { key: 'world', name: '100% MSCI World', token: 'series-2' },
+  { key: 'sp500', name: '100% S&P 500', token: 'series-3' },
+  { key: 'gold', name: '100% золото', token: 'series-4' },
+  { key: 'europe', name: '100% MSCI Europe', token: 'series-5' },
+  { key: 'poland', name: '100% Польша WIG20', token: 'series-6' },
 ]
 
+// «Всё в один актив» от режима ребалансировки не зависит, но зависит от горизонта лет
+const singleSims = computed(() =>
+  SINGLE_DEFS.map((d) => ({ ...d, sim: simulate({ [d.key]: 1 }, 'none', { startYears: props.sim.years }) })),
+)
+
 const scenarios = computed(() => {
-  const defs = [{ key: 'portfolio', name: 'Наш портфель ' + weightsLabel(props.sim.weights), token: 'series-ink', sim: props.sim, width: 3 }, ...SINGLE]
+  const defs = [
+    { key: 'portfolio', name: 'Наш портфель ' + weightsLabel(props.sim.weights), token: 'series-ink', sim: props.sim, width: 3 },
+    ...singleSims.value,
+  ]
   return defs.map((d) => {
     const mdd = maxDrawdown(d.sim.twr)
     const last = d.sim.total.length - 1

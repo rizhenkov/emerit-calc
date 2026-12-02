@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import EChart from './EChart.vue'
 import { useTheme, baseChart, timeAxis, valueAxis } from '../composables/theme.js'
 import { MODES, portfolioXirr, maxDrawdown, annualVolatility } from '../model/portfolio.js'
-import { pln, pct, monthLabel } from '../format.js'
+import { pln, pct, monthLabel, yearsWord } from '../format.js'
 
 const props = defineProps({ sims: Object })
 const mode = defineModel({ type: String, required: true })
@@ -11,6 +11,7 @@ const t = useTheme()
 
 const LINE = { none: 'dotted', contrib: 'dashed', full: 'solid' }
 const target = computed(() => props.sims.none.weights.edo)
+const years = computed(() => props.sims.none.years)
 const pct0 = (v) => Math.round(v * 100) + '%'
 
 const rows = computed(() =>
@@ -48,7 +49,7 @@ const option = computed(() => {
         '</div>',
     },
     xAxis: timeAxis(t, months),
-    yAxis: { ...valueAxis(t, (v) => Math.round(v * 100) + '%'), min: 0.2, max: 0.45 },
+    yAxis: { ...valueAxis(t, (v) => Math.round(v * 100) + '%'), scale: true },
     series: [
       ...MODES.map((m) => {
         const s = props.sims[m.key]
@@ -112,7 +113,7 @@ const cost = computed(() => byKey.value.none.final - byKey.value.full.final)
             <th>Макс. просадка</th>
             <th>Худшие 12 мес.</th>
             <th>Доля EDO сейчас</th>
-            <th>Продано за 15 лет</th>
+            <th>Продано за {{ years }} {{ yearsWord(years) }}</th>
             <th>Комиссии EDO</th>
           </tr>
         </thead>
@@ -156,7 +157,7 @@ const cost = computed(() => byKey.value.none.final - byKey.value.full.final)
     <div class="card small takeaways">
       <h3>Что это значит для пенсии</h3>
       <p>
-        <b>Цена ребалансировки</b> — около {{ pln(cost) }} итоговой суммы за 15 лет: в растущем рынке часть денег
+        <b>Цена ребалансировки</b> — около {{ pln(cost) }} итоговой суммы за {{ years }} {{ yearsWord(years) }}: в растущем рынке часть денег
         постоянно уходила из акций в EDO. Это плата за страховку, а не потеря.
       </p>
       <p>

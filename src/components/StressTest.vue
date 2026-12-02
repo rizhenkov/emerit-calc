@@ -14,9 +14,17 @@ const same = (a, b) => ASSETS.every((x) => Math.abs((a[x.key] || 0) - (b[x.key] 
 const portfolios = computed(() => {
   const list = [{ key: 'yours', label: 'Ваш ' + weightsLabel(props.sim.weights), sim: props.sim, yours: true }]
   if (!same(props.sim.weights, DEFAULT_WEIGHTS))
-    list.push({ key: 'default', label: 'Классический ' + weightsLabel(DEFAULT_WEIGHTS), sim: simulate(DEFAULT_WEIGHTS, props.sim.mode) })
+    list.push({
+      key: 'default',
+      label: 'Классический ' + weightsLabel(DEFAULT_WEIGHTS),
+      sim: simulate(DEFAULT_WEIGHTS, props.sim.mode, { startYears: props.sim.years }),
+    })
   if (!same(props.sim.weights, HEAVY))
-    list.push({ key: 'heavy', label: 'S&P + золото ' + weightsLabel(HEAVY), sim: simulate(HEAVY, props.sim.mode) })
+    list.push({
+      key: 'heavy',
+      label: 'S&P + золото ' + weightsLabel(HEAVY),
+      sim: simulate(HEAVY, props.sim.mode, { startYears: props.sim.years }),
+    })
   return list
 })
 

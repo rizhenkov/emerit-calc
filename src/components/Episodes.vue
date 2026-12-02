@@ -8,7 +8,10 @@ import { pct, monthLabel } from '../format.js'
 const props = defineProps({ sim: Object })
 
 const cards = computed(() =>
-  EPISODES.map((e) => {
+  EPISODES.flatMap((e) => {
+    const sa = props.sim.months.indexOf(e.from)
+    const sb = props.sim.months.indexOf(e.to)
+    if (sa < 0 || sb < 0) return []
     const a = idxOf(e.from)
     const b = idxOf(e.to)
     const rows = [
@@ -16,15 +19,15 @@ const cards = computed(() =>
         key: x.key,
         name: x.name,
         color: x.color,
-        r: x.key === 'edo' ? periodReturn(props.sim.sleeveTwr.edo, a, b) : periodReturn(PRICES_PLN[x.key], a, b),
+        r: x.key === 'edo' ? periodReturn(props.sim.sleeveTwr.edo, sa, sb) : periodReturn(PRICES_PLN[x.key], a, b),
         local: x.key === 'edo' || LOCAL_CURRENCY[x.key] === 'PLN' ? null : periodReturn(PRICES_LOCAL[x.key], a, b),
         cur: LOCAL_CURRENCY[x.key],
         outside: x.key !== 'edo' && !(props.sim.weights[x.key] > 0),
       })),
-      { key: 'portfolio', name: 'Портфель', color: 'var(--series-ink)', r: periodReturn(props.sim.twr, a, b), bold: true },
+      { key: 'portfolio', name: 'Портфель', color: 'var(--series-ink)', r: periodReturn(props.sim.twr, sa, sb), bold: true },
     ]
     const max = Math.max(0.1, ...rows.map((r) => Math.abs(r.r)))
-    return { ...e, rows, max, usd: periodReturn(MARKET.usdPln, a, b) }
+    return [{ ...e, rows, max, usd: periodReturn(MARKET.usdPln, a, b) }]
   }),
 )
 </script>
