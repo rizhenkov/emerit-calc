@@ -29,6 +29,7 @@ import CorrelationTable from './components/CorrelationTable.vue'
 import RebalanceSection from './components/RebalanceSection.vue'
 import WeightSliders from './components/WeightSliders.vue'
 import StressTest from './components/StressTest.vue'
+import RetirementSection from './components/RetirementSection.vue'
 
 // Целевые доли — ползунки в шапке. Запоминаются в браузере (только удобство, без него всё работает).
 const WEIGHTS_KEY = 'portfel.weights'
@@ -286,6 +287,17 @@ const lastMonth = monthLabel(sims.value.none.months[last])
         </p>
       </header>
       <AccountsSection :ideal="sims.none.total[last]" :weights="weights" />
+    </section>
+
+    <section class="section" id="pension">
+      <header>
+        <h2>Пенсия: на сколько хватит</h2>
+        <p>
+          Представим, что пенсия начинается сегодня. Сколько можно снимать каждый месяц, до какого возраста хватит
+          денег и что будет, если уйти раньше 60 — с учётом правил IKE и IKZE.
+        </p>
+      </header>
+      <RetirementSection :weights="weights" :mode="mode" />
     </section>
 
     <section class="section">

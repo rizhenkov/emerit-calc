@@ -131,7 +131,19 @@ export const KEYS = ['edo', ...MARKET_KEYS]
  * mode: 'none' — взнос по весам; 'contrib' — взнос в отстающие части; 'full' — ежегодно точно к весам с продажами.
  * Ребалансировка делается раз в год, в момент январского взноса.
  */
-export function simulate(weights = DEFAULT_WEIGHTS, mode = 'none') {
+/**
+ * startYears — сколько последних январских взносов делалось (1–15). По умолчанию все 15, с января 2012.
+ * Например, 10 — первый взнос в январе 2017, до этого портфеля нет.
+ * start — первый взнос, yearly — каждый следующий январский.
+ */
+export function simulate(
+  weights = DEFAULT_WEIGHTS,
+  mode = 'none',
+  { startYears = CONTRIBUTION_IDX.length, start = START_AMOUNT, yearly = YEARLY_AMOUNT } = {},
+) {
+  const startIdx = CONTRIBUTION_IDX[Math.max(0, CONTRIBUTION_IDX.length - startYears)]
+  // Первый взнос — начальная сумма, дальше каждый январь — годовой взнос
+  const contrib = (i) => (i < startIdx || !CONTRIBUTION_IDX.includes(i) ? 0 : i === startIdx ? start : yearly)
   const w = { ...Object.fromEntries(KEYS.map((k) => [k, 0])), ...weights }
   const values = Object.fromEntries(KEYS.map((k) => [k, []]))
   const flows = Object.fromEntries(KEYS.map((k) => [k, new Array(N).fill(0)]))
@@ -167,7 +179,7 @@ export function simulate(weights = DEFAULT_WEIGHTS, mode = 'none') {
   }
 
   for (let i = 0; i < N; i++) {
-    const c = contributionAt(i)
+    const c = contrib(i)
     if (c > 0) {
       cum += c
       const V = Object.fromEntries(KEYS.map((k) => [k, valueAt(k, i)]))
@@ -210,7 +222,7 @@ export function simulate(weights = DEFAULT_WEIGHTS, mode = 'none') {
   // Для рыночной части, которой (пока) нет в портфеле, берём доходность самой цены — чтобы актив можно было сравнивать
   const sleeveTwr = Object.fromEntries(KEYS.map((k) => [k, [1]]))
   for (let i = 1; i < N; i++) {
-    twr.push(twr[i - 1] * ((total[i] - contributionAt(i)) / total[i - 1]))
+    twr.push(total[i - 1] > 0 ? twr[i - 1] * ((total[i] - contrib(i)) / total[i - 1]) : 1)
     for (const k of KEYS) {
       const prev = values[k][i - 1]
       const r = prev > 0 ? (values[k][i] - flows[k][i]) / prev : k === 'edo' ? 1 : PRICES_PLN[k][i] / PRICES_PLN[k][i - 1]
