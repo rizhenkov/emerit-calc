@@ -48,10 +48,15 @@ export const edoEarlyFee = (year) => (year >= 2025 ? 3.0 : 2.0)
 
 // Ставка EDO серии года `year` в периоде k (0 — первый год).
 // По листу эмиссионному отрицательная инфляция принимается за 0.
+export function cpiNov(year) {
+  const cpi = CPI_NOV[year]
+  if (cpi === undefined) throw new Error(`Нет CPI за ноябрь ${year} — добавьте его в CPI_NOV`)
+  return cpi
+}
+
 export function edoRate(year, k) {
   const s = EDO_SERIES[year]
+  if (!s) throw new Error(`Нет параметров серии EDO ${year} — добавьте её в EDO_SERIES`)
   if (k === 0) return s.firstYear / 100
-  const cpi = CPI_NOV[year + k - 1]
-  if (cpi === undefined) throw new Error(`Нет CPI за ноябрь ${year + k - 1}`)
-  return (Math.max(cpi, 0) + s.margin) / 100
+  return (Math.max(cpiNov(year + k - 1), 0) + s.margin) / 100
 }

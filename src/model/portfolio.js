@@ -1,5 +1,5 @@
 import { MARKET } from '../data/market.js'
-import { edoRate, edoEarlyFee, CPI_NOV, EDO_SERIES } from '../data/edo.js'
+import { edoRate, edoEarlyFee, cpiNov, EDO_SERIES } from '../data/edo.js'
 
 export const START_AMOUNT = 25000
 export const YEARLY_AMOUNT = 25000
@@ -148,10 +148,11 @@ export function simulate(weights = DEFAULT_WEIGHTS, mode = 'none') {
       if (mode === 'none' || total === c) {
         for (const k of KEYS) buy[k] = c * w[k]
       } else if (mode === 'contrib') {
+        // Сумма недостач = взнос + перевес остальных частей, т.е. всегда ≥ c.
+        // Взнос делится пропорционально недостачам; если перевеса нет, это ровно доведение до цели.
         const deficit = Object.fromEntries(KEYS.map((k) => [k, Math.max(total * w[k] - V[k], 0)]))
         const sumD = KEYS.reduce((s, k) => s + deficit[k], 0)
-        if (sumD <= c) for (const k of KEYS) buy[k] = deficit[k] + (c - sumD) * w[k]
-        else for (const k of KEYS) buy[k] = (c * deficit[k]) / sumD
+        for (const k of KEYS) buy[k] = (c * deficit[k]) / sumD
       } else if (mode === 'full') {
         const diff = Object.fromEntries(KEYS.map((k) => [k, total * w[k] - V[k]]))
         for (const k of KEYS) if (diff[k] < 0) sell[k] = -diff[k]
@@ -214,9 +215,9 @@ export function inflationAdjustedContributions() {
       const months = i - ci
       const fullYears = Math.floor(months / 12)
       const startYear = yearOf(ci) + 1
-      for (let y = 0; y < fullYears; y++) f *= 1 + (CPI_NOV[startYear + y] ?? 0) / 100
+      for (let y = 0; y < fullYears; y++) f *= 1 + cpiNov(startYear + y) / 100
       const rest = months % 12
-      f *= 1 + ((CPI_NOV[startYear + fullYears] ?? 0) / 100) * (rest / 12)
+      if (rest > 0) f *= 1 + (cpiNov(startYear + fullYears) / 100) * (rest / 12)
       sum += amount * f
     }
     out.push(sum)

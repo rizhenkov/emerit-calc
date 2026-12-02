@@ -10,7 +10,7 @@ import {
   START_AMOUNT,
   YEARLY_AMOUNT,
 } from './model/portfolio.js'
-import { pln, pct, monthLabel } from './format.js'
+import { pln, signedPln, pct, monthLabel } from './format.js'
 import ValueChart from './components/ValueChart.vue'
 import WeightsSection from './components/WeightsSection.vue'
 import ScenarioSection from './components/ScenarioSection.vue'
@@ -104,7 +104,7 @@ const lastMonth = monthLabel(sims.none.months[last])
       </div>
       <div class="card kpi">
         <span class="muted small">Заработано</span>
-        <b class="big pos">+{{ pln(kpi.profit) }}</b>
+        <b class="big" :class="kpi.profit < 0 ? 'neg' : 'pos'">{{ signedPln(kpi.profit) }}</b>
         <span class="small muted">до налога Белки 19%</span>
       </div>
       <div class="card kpi">
@@ -114,7 +114,7 @@ const lastMonth = monthLabel(sims.none.months[last])
       </div>
       <div class="card kpi">
         <span class="muted small">Сверх инфляции</span>
-        <b class="big pos">+{{ pln(kpi.realProfit) }}</b>
+        <b class="big" :class="kpi.realProfit < 0 ? 'neg' : 'pos'">{{ signedPln(kpi.realProfit) }}</b>
         <span class="small muted">взносы в сегодняшних злотых: {{ pln(kpi.real) }}</span>
       </div>
       <div class="card kpi">
