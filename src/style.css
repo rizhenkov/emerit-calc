@@ -1,0 +1,222 @@
+:root {
+  color-scheme: light;
+  --page: #f6f6f3;
+  --surface: #ffffff;
+  --surface-2: #f3f3f0;
+  --text: #191919;
+  --text-2: #5f5f5f;
+  --grid: #e7e7e7;
+  --axis: #c2c2c2;
+  --border: rgba(11, 11, 11, 0.1);
+
+  --series-1: #257de0; /* EDO */
+  --series-2: #f47230; /* MSCI World */
+  --series-3: #00b894; /* S&P 500 */
+  --series-4: #f2a600; /* золото */
+  --series-ink: #191919; /* портфель целиком */
+  --neutral-line: #8a8a8a;
+
+  --div-pos: #2370cd;
+  --div-neg: #dc3c3d;
+  --div-mid: #efefef;
+
+  --good: #0aac23;
+  --good-text: #006c10;
+  --warn: #fbb315;
+  --bad: #dc3c3d;
+  --bad-text: #b3261e;
+
+  --radius: 14px;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --page: #0b0b0b;
+    --surface: #191919;
+    --surface-2: #222222;
+    --text: #efefef;
+    --text-2: #a3a3a3;
+    --grid: #303030;
+    --axis: #474747;
+    --border: rgba(255, 255, 255, 0.1);
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --series-3: #00a888;
+    --series-4: #d28e05;
+    --series-ink: #efefef;
+    --neutral-line: #8a8a8a;
+    --div-pos: #338ced;
+    --div-neg: #eb6263;
+    --div-mid: #383838;
+    --good-text: #53c556;
+    --bad-text: #eb6263;
+  }
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --page: #0b0b0b;
+  --surface: #191919;
+  --surface-2: #222222;
+  --text: #efefef;
+  --text-2: #a3a3a3;
+  --grid: #303030;
+  --axis: #474747;
+  --border: rgba(255, 255, 255, 0.1);
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --series-4: #d28e05;
+  --series-ink: #efefef;
+  --div-pos: #338ced;
+  --div-neg: #eb6263;
+  --div-mid: #383838;
+  --good-text: #53c556;
+  --bad-text: #eb6263;
+}
+
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+}
+body {
+  font-size: 15px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+h1,
+h2,
+h3 {
+  line-height: 1.2;
+  margin: 0;
+}
+h1 {
+  font-size: clamp(26px, 4vw, 38px);
+  letter-spacing: -0.02em;
+}
+h2 {
+  font-size: 22px;
+  letter-spacing: -0.01em;
+}
+h3 {
+  font-size: 16px;
+}
+p {
+  margin: 0;
+}
+a {
+  color: var(--series-1);
+}
+
+.wrap {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 32px 16px 80px;
+}
+.section {
+  margin-top: 48px;
+}
+.section > header {
+  margin-bottom: 16px;
+  max-width: 760px;
+}
+.section > header p {
+  color: var(--text-2);
+  margin-top: 6px;
+}
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px;
+  min-width: 0;
+}
+@media (max-width: 480px) {
+  .card {
+    padding: 14px;
+  }
+}
+.grid-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 16px;
+}
+.muted {
+  color: var(--text-2);
+}
+.small {
+  font-size: 13px;
+}
+.num {
+  font-variant-numeric: tabular-nums;
+}
+.pos {
+  color: var(--good-text);
+}
+.neg {
+  color: var(--bad-text);
+}
+.swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  margin-right: 6px;
+  vertical-align: baseline;
+}
+.table-scroll {
+  overflow-x: auto;
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+th,
+td {
+  padding: 8px 10px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  border-bottom: 1px solid var(--grid);
+  white-space: nowrap;
+}
+th:first-child,
+td:first-child {
+  text-align: left;
+}
+th {
+  font-weight: 600;
+  color: var(--text-2);
+  font-size: 13px;
+}
+.chart-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.legend .line-key {
+  display: inline-block;
+  width: 16px;
+  height: 0;
+  border-top: 2px solid;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+.legend .line-key.dashed {
+  border-top-style: dashed;
+}

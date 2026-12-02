@@ -1,0 +1,57 @@
+// Январские серии EDO (10-летние облигации, индексированные инфляцией).
+// Источник: листы эмиссионные и страницы серий на obligacjeskarbowe.pl.
+// firstYear — ставка 1-го года, margin — маржа в годы 2–10 (ставка = инфляция + маржа).
+export const EDO_SERIES = {
+  2012: { code: 'EDO0122', firstYear: 5.75, margin: 3.0 },
+  2013: { code: 'EDO0123', firstYear: 5.0, margin: 1.75 },
+  2014: { code: 'EDO0124', firstYear: 4.0, margin: 1.5 },
+  2015: { code: 'EDO0125', firstYear: 3.0, margin: 1.5 },
+  2016: { code: 'EDO0126', firstYear: 2.5, margin: 1.5 },
+  2017: { code: 'EDO0127', firstYear: 2.7, margin: 1.5 },
+  2018: { code: 'EDO0128', firstYear: 2.7, margin: 1.5 },
+  2019: { code: 'EDO0129', firstYear: 2.7, margin: 1.5 },
+  2020: { code: 'EDO0130', firstYear: 2.7, margin: 1.5 },
+  2021: { code: 'EDO0131', firstYear: 1.7, margin: 1.0 },
+  2022: { code: 'EDO0132', firstYear: 1.7, margin: 1.0 },
+  2023: { code: 'EDO0133', firstYear: 7.25, margin: 1.25 },
+  2024: { code: 'EDO0134', firstYear: 6.9, margin: 1.5 },
+  2025: { code: 'EDO0135', firstYear: 6.55, margin: 2.0 },
+  2026: { code: 'EDO0136', firstYear: 5.6, margin: 2.0 },
+}
+
+// Инфляция CPI в Польше (GUS), ноябрь к ноябрю прошлого года, %.
+// Именно ноябрьская инфляция определяет ставку EDO на период, начинающийся в январе.
+// Сверено с официальными таблицами процентов: EDO0122 → 156,01 zł за 100 zł к погашению,
+// EDO0123 — 9,55% в 10-м году, EDO0124 — 19,00% в 10-м году.
+// 2026 — флэш-оценка GUS.
+export const CPI_NOV = {
+  2012: 2.8,
+  2013: 0.6,
+  2014: -0.6,
+  2015: -0.6,
+  2016: 0.0,
+  2017: 2.5,
+  2018: 1.3,
+  2019: 2.6,
+  2020: 3.0,
+  2021: 7.8,
+  2022: 17.5,
+  2023: 6.6,
+  2024: 4.7,
+  2025: 2.5,
+  2026: 3.1,
+}
+
+// Комиссия за досрочный выкуп одной облигации (100 zł номинала), не больше начисленных процентов.
+// Листы эмиссионные: до EDO0134 — 2,00 zł, с EDO0135 — 3,00 zł.
+export const edoEarlyFee = (year) => (year >= 2025 ? 3.0 : 2.0)
+
+// Ставка EDO серии года `year` в периоде k (0 — первый год).
+// По листу эмиссионному отрицательная инфляция принимается за 0.
+export function edoRate(year, k) {
+  const s = EDO_SERIES[year]
+  if (k === 0) return s.firstYear / 100
+  const cpi = CPI_NOV[year + k - 1]
+  if (cpi === undefined) throw new Error(`Нет CPI за ноябрь ${year + k - 1}`)
+  return (Math.max(cpi, 0) + s.margin) / 100
+}

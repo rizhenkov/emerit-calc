@@ -1,0 +1,317 @@
+import { MARKET } from '../data/market.js'
+import { edoRate, edoEarlyFee, CPI_NOV, EDO_SERIES } from '../data/edo.js'
+
+export const START_AMOUNT = 25000
+export const YEARLY_AMOUNT = 25000
+
+export const ASSETS = [
+  { key: 'edo', name: 'EDO', full: 'Obligacje EDO (10-летние, инфляция + маржа)', weight: 0.4, color: 'var(--series-1)' },
+  { key: 'world', name: 'MSCI World', full: 'iShares Core MSCI World (IWDA), EUR → PLN', weight: 0.25, color: 'var(--series-2)' },
+  { key: 'sp500', name: 'S&P 500', full: 'iShares Core S&P 500 (CSPX), USD → PLN', weight: 0.25, color: 'var(--series-3)' },
+  { key: 'gold', name: 'Золото', full: 'Золото в PLN (COMEX × USD/PLN)', weight: 0.1, color: 'var(--series-4)' },
+]
+
+const M = MARKET.months
+const N = M.length
+const yearOf = (i) => Number(M[i].slice(0, 4))
+const monthOf = (i) => Number(M[i].slice(5, 7))
+
+// Цены в PLN (покупка по закрытию месяца)
+export const PRICES_PLN = {
+  world: MARKET.msciWorldEur.map((p, i) => p * MARKET.eurPln[i]),
+  sp500: MARKET.sp500Usd.map((p, i) => p * MARKET.usdPln[i]),
+  gold: MARKET.goldUsd.map((p, i) => p * MARKET.usdPln[i]),
+}
+// Цены в «родной» валюте — чтобы показать валютный эффект
+export const PRICES_LOCAL = {
+  world: MARKET.msciWorldEur,
+  sp500: MARKET.sp500Usd,
+  gold: MARKET.goldUsd,
+}
+
+// Взнос делается по закрытию декабря → это «январская» покупка следующего года.
+export const CONTRIBUTION_IDX = M.map((m, i) => (monthOf(i) === 12 ? i : -1)).filter((i) => i >= 0)
+const contributionAt = (i) => (CONTRIBUTION_IDX.includes(i) ? (i === 0 ? START_AMOUNT : YEARLY_AMOUNT) : 0)
+
+/**
+ * Значение транша EDO в каждом месяце.
+ * Внутри года проценты начисляются линейно (простые проценты от капитализированной суммы),
+ * в годовщину — капитализируются. Через 10 лет транш «перекатывается» в новую январскую серию.
+ */
+function edoTranche(buyIdx, amount) {
+  const values = new Array(N).fill(0)
+  const nominal = new Array(N).fill(0) // номинал облигаций в текущей серии (для расчёта комиссии)
+  const series = new Array(N).fill(0) // год текущей серии
+  const period = new Array(N).fill(0) // номер процентного периода (0..9)
+  let base = amount
+  let seriesYear = yearOf(buyIdx) + 1 // покупка в январе
+  let seriesStart = buyIdx
+  let nom = amount
+  for (let i = buyIdx; i < N; i++) {
+    let elapsed = i - seriesStart
+    if (elapsed === 120) {
+      // погашение (капитализация 10-го года) и реинвестиция в новую серию того же января
+      base *= 1 + edoRate(seriesYear, 9)
+      nom = base
+      seriesYear = yearOf(i) + 1
+      seriesStart = i
+      elapsed = 0
+    }
+    const k = Math.floor(elapsed / 12)
+    const inYear = elapsed % 12
+    if (inYear === 0 && k > 0) base *= 1 + edoRate(seriesYear, k - 1)
+    values[i] = base * (1 + edoRate(seriesYear, k) * (inYear / 12))
+    nominal[i] = nom
+    series[i] = seriesYear
+    period[i] = k
+  }
+  return { values, nominal, series, period }
+}
+
+export const edoTrancheValues = (buyIdx, amount) => edoTranche(buyIdx, amount).values
+
+export const MODES = [
+  {
+    key: 'none',
+    label: 'На входе',
+    short: 'Взнос делится 40/25/25/10',
+    text: 'Каждый взнос делится строго по целевым весам, ничего не продаётся. Доли со временем «уплывают» в сторону того, что росло быстрее.',
+  },
+  {
+    key: 'contrib',
+    label: 'Без продаж',
+    short: 'Взнос докупает отстающее',
+    text: 'Ничего не продаётся, но каждый январский взнос идёт в первую очередь в те части, которые ниже цели. Доли подтягиваются к цели настолько, насколько хватает взноса.',
+  },
+  {
+    key: 'full',
+    label: 'Полная',
+    short: 'Раз в год точно к 40/25/25/10',
+    text: 'Каждый январь портфель возвращается точно к 40/25/25/10: лишнее продаётся, недостающее докупается. EDO выкупаются досрочно с комиссией (2–3 zł с облигации), продаются серии с самой низкой маржой.',
+  },
+]
+
+const DEFAULT_WEIGHTS = { edo: 0.4, world: 0.25, sp500: 0.25, gold: 0.1 }
+const MARKET_KEYS = ['world', 'sp500', 'gold']
+const KEYS = ['edo', ...MARKET_KEYS]
+
+/**
+ * Симуляция портфеля.
+ * mode: 'none' — взнос по весам; 'contrib' — взнос в отстающие части; 'full' — ежегодно точно к весам с продажами.
+ * Ребалансировка делается раз в год, в момент январского взноса.
+ */
+export function simulate(weights = DEFAULT_WEIGHTS, mode = 'none') {
+  const w = { edo: 0, world: 0, sp500: 0, gold: 0, ...weights }
+  const values = { edo: [], world: [], sp500: [], gold: [] }
+  const flows = { edo: new Array(N).fill(0), world: new Array(N).fill(0), sp500: new Array(N).fill(0), gold: new Array(N).fill(0) }
+  const fees = new Array(N).fill(0)
+  const sold = new Array(N).fill(0)
+  const units = { world: 0, sp500: 0, gold: 0 }
+  const tranches = [] // { buyIdx, amount, unit (траш на 1 zł), scale }
+  const contributed = []
+  let cum = 0
+
+  const edoValue = (i) => tranches.reduce((s, t) => s + t.unit.values[i] * t.scale, 0)
+  const valueAt = (k, i) => (k === 'edo' ? edoValue(i) : units[k] * PRICES_PLN[k][i])
+
+  // Досрочный выкуп EDO на сумму gross: сначала серии с самой низкой маржой, затем самые новые.
+  function sellEdo(i, gross) {
+    let left = gross
+    let fee = 0
+    const order = tranches
+      .filter((t) => t.scale > 0)
+      .sort((a, b) => EDO_SERIES[a.unit.series[i]].margin - EDO_SERIES[b.unit.series[i]].margin || b.buyIdx - a.buyIdx)
+    for (const t of order) {
+      if (left <= 0.005) break
+      const v = t.unit.values[i] * t.scale
+      const x = Math.min(v, left)
+      const share = x / v
+      const bonds = (t.unit.nominal[i] * t.scale) / 100
+      const perBond = v / bonds
+      fee += bonds * share * Math.min(edoEarlyFee(t.unit.series[i]), Math.max(perBond - 100, 0))
+      t.scale *= 1 - share
+      left -= x
+    }
+    return fee
+  }
+
+  for (let i = 0; i < N; i++) {
+    const c = contributionAt(i)
+    if (c > 0) {
+      cum += c
+      const V = Object.fromEntries(KEYS.map((k) => [k, valueAt(k, i)]))
+      const total = KEYS.reduce((s, k) => s + V[k], 0) + c
+      const buy = { edo: 0, world: 0, sp500: 0, gold: 0 }
+      const sell = { edo: 0, world: 0, sp500: 0, gold: 0 }
+      let fee = 0
+
+      if (mode === 'none' || total === c) {
+        for (const k of KEYS) buy[k] = c * w[k]
+      } else if (mode === 'contrib') {
+        const deficit = Object.fromEntries(KEYS.map((k) => [k, Math.max(total * w[k] - V[k], 0)]))
+        const sumD = KEYS.reduce((s, k) => s + deficit[k], 0)
+        if (sumD <= c) for (const k of KEYS) buy[k] = deficit[k] + (c - sumD) * w[k]
+        else for (const k of KEYS) buy[k] = (c * deficit[k]) / sumD
+      } else if (mode === 'full') {
+        const diff = Object.fromEntries(KEYS.map((k) => [k, total * w[k] - V[k]]))
+        for (const k of KEYS) if (diff[k] < 0) sell[k] = -diff[k]
+        if (sell.edo > 0) fee = sellEdo(i, sell.edo)
+        const cash = c + KEYS.reduce((s, k) => s + sell[k], 0) - fee
+        const need = KEYS.reduce((s, k) => s + Math.max(diff[k], 0), 0)
+        for (const k of KEYS) if (diff[k] > 0) buy[k] = (diff[k] * cash) / need
+      }
+
+      for (const k of MARKET_KEYS) units[k] += (buy[k] - sell[k]) / PRICES_PLN[k][i]
+      if (buy.edo > 0.005) tranches.push({ buyIdx: i, amount: buy.edo, unit: edoTranche(i, 1), scale: buy.edo })
+      for (const k of KEYS) flows[k][i] = buy[k] - sell[k]
+      fees[i] = fee
+      sold[i] = KEYS.reduce((s, k) => s + sell[k], 0)
+    }
+    for (const k of KEYS) values[k][i] = valueAt(k, i)
+    contributed.push(cum)
+  }
+  const total = M.map((_, i) => KEYS.reduce((s, k) => s + values[k][i], 0))
+
+  // Доходность, взвешенная по времени (TWR) — без влияния взносов и перекладываний.
+  // values[i] уже содержит сделки месяца i, поэтому вычитаем потоки перед делением; комиссия — это убыток.
+  const twr = [1]
+  const sleeveTwr = { edo: [1], world: [1], sp500: [1], gold: [1] }
+  for (let i = 1; i < N; i++) {
+    twr.push(twr[i - 1] * ((total[i] - contributionAt(i)) / total[i - 1]))
+    for (const k of KEYS) {
+      const prev = values[k][i - 1]
+      sleeveTwr[k].push(prev > 0 ? sleeveTwr[k][i - 1] * ((values[k][i] - flows[k][i]) / prev) : sleeveTwr[k][i - 1])
+    }
+  }
+  return {
+    mode,
+    months: M,
+    values,
+    total,
+    contributed,
+    twr,
+    sleeveTwr,
+    flows,
+    fees,
+    sold,
+    totalFees: fees.reduce((s, x) => s + x, 0),
+    totalSold: sold.reduce((s, x) => s + x, 0),
+    tranches,
+  }
+}
+
+// Индекс CPI (ноябрь к ноябрю) — для «вклады в сегодняшних злотых»
+export function inflationAdjustedContributions() {
+  // стоимость каждого взноса, проиндексированная инфляцией до текущего месяца
+  const out = []
+  for (let i = 0; i < N; i++) {
+    let sum = 0
+    for (const ci of CONTRIBUTION_IDX) {
+      if (ci > i) continue
+      const amount = ci === 0 ? START_AMOUNT : YEARLY_AMOUNT
+      let f = 1
+      // целые годы инфляции + линейная доля текущего года
+      const months = i - ci
+      const fullYears = Math.floor(months / 12)
+      const startYear = yearOf(ci) + 1
+      for (let y = 0; y < fullYears; y++) f *= 1 + (CPI_NOV[startYear + y] ?? 0) / 100
+      const rest = months % 12
+      f *= 1 + ((CPI_NOV[startYear + fullYears] ?? 0) / 100) * (rest / 12)
+      sum += amount * f
+    }
+    out.push(sum)
+  }
+  return out
+}
+
+// XIRR (денежно-взвешенная доходность)
+export function xirr(flows) {
+  // flows: [{t: годы от начала, v: сумма}] — вложения отрицательные
+  const f = (r) => flows.reduce((s, x) => s + x.v / Math.pow(1 + r, x.t), 0)
+  let lo = -0.9, hi = 1
+  for (let it = 0; it < 200; it++) {
+    const mid = (lo + hi) / 2
+    if (f(mid) > 0) lo = mid
+    else hi = mid
+  }
+  return (lo + hi) / 2
+}
+
+export function portfolioXirr(sim) {
+  const flows = CONTRIBUTION_IDX.map((i) => ({ t: i / 12, v: -(i === 0 ? START_AMOUNT : YEARLY_AMOUNT) }))
+  flows.push({ t: (N - 1) / 12, v: sim.total[N - 1] })
+  return xirr(flows)
+}
+
+export function drawdownSeries(index) {
+  let peak = -Infinity
+  return index.map((v) => {
+    peak = Math.max(peak, v)
+    return v / peak - 1
+  })
+}
+
+export function maxDrawdown(index) {
+  const dd = drawdownSeries(index)
+  let min = 0, at = 0
+  dd.forEach((d, i) => { if (d < min) { min = d; at = i } })
+  let peakAt = at
+  while (peakAt > 0 && dd[peakAt] < 0) peakAt--
+  return { value: min, at, peakAt }
+}
+
+// Годовые доходности (декабрь → декабрь); последний год — с начала года.
+export function calendarReturns(index) {
+  const res = []
+  for (const ci of CONTRIBUTION_IDX) {
+    const end = Math.min(ci + 12, N - 1)
+    if (end <= ci) continue
+    res.push({ year: yearOf(ci) + 1, ytd: ci + 12 > N - 1, r: index[end] / index[ci] - 1 })
+  }
+  return res
+}
+
+export const periodReturn = (series, a, b) => series[b] / series[a] - 1
+export const idxOf = (ym) => M.indexOf(ym)
+
+// Корреляция месячных доходностей
+export function correlation(a, b) {
+  const ra = a.slice(1).map((v, i) => v / a[i] - 1)
+  const rb = b.slice(1).map((v, i) => v / b[i] - 1)
+  const n = ra.length
+  const ma = ra.reduce((s, x) => s + x, 0) / n
+  const mb = rb.reduce((s, x) => s + x, 0) / n
+  let cov = 0, va = 0, vb = 0
+  for (let i = 0; i < n; i++) {
+    cov += (ra[i] - ma) * (rb[i] - mb)
+    va += (ra[i] - ma) ** 2
+    vb += (rb[i] - mb) ** 2
+  }
+  return cov / Math.sqrt(va * vb)
+}
+
+export function annualVolatility(index) {
+  const r = index.slice(1).map((v, i) => v / index[i] - 1)
+  const m = r.reduce((s, x) => s + x, 0) / r.length
+  const v = r.reduce((s, x) => s + (x - m) ** 2, 0) / (r.length - 1)
+  return Math.sqrt(v * 12)
+}
+
+// «Лестница» EDO: каждый январский транш, в какую серию он сейчас вложен и под какую ставку.
+export function edoLadder(sim) {
+  const last = N - 1
+  return sim.tranches.map((t) => {
+    const seriesYear = t.unit.series[last]
+    const k = t.unit.period[last]
+    return {
+      bought: yearOf(t.buyIdx) + 1,
+      seriesYear,
+      rolled: seriesYear !== yearOf(t.buyIdx) + 1,
+      period: k + 1,
+      rate: edoRate(seriesYear, k),
+      amount: t.amount,
+      value: t.unit.values[last] * t.scale,
+      soldShare: 1 - t.scale / t.amount,
+    }
+  })
+}

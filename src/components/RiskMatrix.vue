@@ -1,0 +1,123 @@
+<script setup>
+import { RISKS, PROTECT_LABEL, EPISODES } from '../data/content.js'
+import { ASSETS } from '../model/portfolio.js'
+
+const icon = { yes: '✓', partial: '◐', no: '✕' }
+const epTitle = (id) => EPISODES.find((e) => e.id === id)?.title
+</script>
+
+<template>
+  <div class="card">
+    <div class="chart-title">
+      <h3>Какой актив от чего защищает</h3>
+      <div class="legend">
+        <span v-for="(l, k) in PROTECT_LABEL" :key="k"><span :class="['badge', k]">{{ icon[k] }}</span> {{ l }}</span>
+      </div>
+    </div>
+    <div class="table-scroll">
+      <table class="matrix">
+        <thead>
+          <tr>
+            <th>Риск</th>
+            <th v-for="a in ASSETS" :key="a.key"><i class="swatch" :style="{ background: a.color }" />{{ a.name }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="r in RISKS" :key="r.id">
+            <td>
+              <a :href="'#risk-' + r.id">{{ r.title }}</a>
+            </td>
+            <td v-for="a in ASSETS" :key="a.key">
+              <span :class="['badge', r[a.key]]" :title="PROTECT_LABEL[r[a.key]]">{{ icon[r[a.key]] }}</span>
+              <span class="sr">{{ PROTECT_LABEL[r[a.key]] }}</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="risks">
+    <article v-for="r in RISKS" :id="'risk-' + r.id" :key="r.id" class="card">
+      <h3>{{ r.title }}</h3>
+      <p class="small" style="margin-top: 6px">{{ r.text }}</p>
+      <div class="chips">
+        <span v-for="a in ASSETS" :key="a.key" class="chip small">
+          <span :class="['badge', r[a.key]]">{{ icon[r[a.key]] }}</span>{{ a.name }}
+        </span>
+      </div>
+      <p v-if="r.example.length" class="small muted" style="margin-top: 8px">
+        Пример:
+        <template v-for="(id, i) in r.example" :key="id">
+          <a :href="'#ep-' + id">{{ epTitle(id) }}</a><span v-if="i < r.example.length - 1">, </span>
+        </template>
+      </p>
+    </article>
+  </div>
+</template>
+
+<style scoped>
+.matrix td,
+.matrix th {
+  text-align: center;
+  position: relative;
+}
+.matrix td:first-child,
+.matrix th:first-child {
+  text-align: left;
+}
+.matrix a {
+  color: var(--text);
+  text-decoration: none;
+  border-bottom: 1px dotted var(--axis);
+}
+.badge {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+}
+.badge.yes {
+  background: color-mix(in oklab, var(--good) 20%, transparent);
+  color: var(--good-text);
+}
+.badge.partial {
+  background: color-mix(in oklab, var(--warn) 28%, transparent);
+  color: var(--text);
+}
+.badge.no {
+  background: color-mix(in oklab, var(--bad) 18%, transparent);
+  color: var(--bad-text);
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+.risks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px 2px 2px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+</style>
