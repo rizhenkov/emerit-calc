@@ -3,17 +3,18 @@ import { computed } from 'vue'
 import { ASSETS, YEARLY_AMOUNT, DEFAULT_WEIGHTS, simulate, weightsLabel } from '../model/portfolio.js'
 import { SHOCKS, LOST_DECADE, assetShock, applyShock, lostDecade } from '../model/stress.js'
 import { pln, signedPln, pct } from '../format.js'
+import { presetByKey } from '../data/presets.js'
 
 const props = defineProps({ sim: Object })
 
 // Для сравнения: исходные доли и пример «упора на S&P и золото» с границы оптимизатора
-const HEAVY = { edo: 0.1, world: 0, sp500: 0.5, gold: 0.4, europe: 0, poland: 0 }
+const HEAVY = presetByKey.heavy.weights
 const same = (a, b) => ASSETS.every((x) => Math.abs((a[x.key] || 0) - (b[x.key] || 0)) < 1e-9)
 
 const portfolios = computed(() => {
   const list = [{ key: 'yours', label: 'Ваш ' + weightsLabel(props.sim.weights), sim: props.sim, yours: true }]
   if (!same(props.sim.weights, DEFAULT_WEIGHTS))
-    list.push({ key: 'default', label: 'Исходный ' + weightsLabel(DEFAULT_WEIGHTS), sim: simulate(DEFAULT_WEIGHTS, props.sim.mode) })
+    list.push({ key: 'default', label: 'Классический ' + weightsLabel(DEFAULT_WEIGHTS), sim: simulate(DEFAULT_WEIGHTS, props.sim.mode) })
   if (!same(props.sim.weights, HEAVY))
     list.push({ key: 'heavy', label: 'S&P + золото ' + weightsLabel(HEAVY), sim: simulate(HEAVY, props.sim.mode) })
   return list

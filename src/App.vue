@@ -5,6 +5,7 @@ import {
   inflationAdjustedContributions,
   portfolioXirr,
   maxDrawdown,
+  calendarReturns,
   ASSETS,
   MODES,
   DEFAULT_WEIGHTS,
@@ -86,6 +87,12 @@ const kpi = computed(() => {
     mdd: mdd.value,
     mddFrom: s.months[mdd.peakAt],
     mddTo: s.months[mdd.at],
+    // Худший календарный год (взнос в январе → декабрь) и худшие 12 месяцев подряд — по TWR, без влияния взносов
+    worstYear: calendarReturns(s.twr).reduce((a, b) => (b.r < a.r ? b : a)),
+    worst12: s.twr.slice(12).reduce(
+      (a, v, i) => (v / s.twr[i] - 1 < a.r ? { r: v / s.twr[i] - 1, from: s.months[i], to: s.months[i + 12] } : a),
+      { r: Infinity },
+    ),
   }
 })
 // Насколько удачным был период: годовая доходность S&P 500 в PLN
@@ -118,7 +125,7 @@ const lastMonth = monthLabel(sims.value.none.months[last])
       <div class="legend" style="margin-top: 8px">
         <template v-for="a in ASSETS" :key="a.key"><span v-if="weights[a.key] > 0"><i class="swatch" :style="{ background: a.color }" />{{ a.full }}</span></template>
       </div>
-      <WeightSliders v-model="weights" />
+      <WeightSliders v-model="weights" :mode="mode" />
     </header>
 
     <section class="kpis">
@@ -151,6 +158,16 @@ const lastMonth = monthLabel(sims.value.none.months[last])
         <span class="muted small">Худшая просадка</span>
         <b class="big neg">{{ pct(kpi.mdd) }}</b>
         <span class="small muted">{{ monthLabel(kpi.mddFrom) }} → {{ monthLabel(kpi.mddTo) }}</span>
+      </div>
+      <div
+        class="card kpi"
+        :title="`Худшие 12 месяцев подряд: ${pct(kpi.worst12.r, true)}, ${monthLabel(kpi.worst12.from)} → ${monthLabel(kpi.worst12.to)}`"
+      >
+        <span class="muted small">Худший год</span>
+        <b class="big" :class="kpi.worstYear.r < 0 ? 'neg' : 'pos'">{{ pct(kpi.worstYear.r, true) }}</b>
+        <span class="small muted">
+          {{ kpi.worstYear.year }}{{ kpi.worstYear.ytd ? ' (янв–ноя)' : '' }} · любые 12 мес.: {{ pct(kpi.worst12.r, true) }}
+        </span>
       </div>
     </section>
 
@@ -221,8 +238,8 @@ const lastMonth = monthLabel(sims.value.none.months[last])
       <header>
         <h2>Стресс-тест: кризисы, которых в этих 15 годах не было</h2>
         <p>
-          Что будет с портфелем сегодня при резком шоке и при десятилетии без роста. Рядом для сравнения — исходные
-          доли и вариант с упором на S&P 500 и золото, который выбирал оптимизатор.
+          Что будет с портфелем сегодня при резком шоке и при десятилетии без роста. Рядом для сравнения — пресеты
+          «Классический» и «S&P + золото» (упор на S&P 500 и золото, который выбирал оптимизатор).
         </p>
       </header>
       <StressTest :sim="sim" />
@@ -381,7 +398,14 @@ const lastMonth = monthLabel(sims.value.none.months[last])
 }
 @media (min-width: 1100px) {
   .kpis {
-    grid-template-columns: repeat(6, 1fr);
+    grid-template-columns: repeat(7, 1fr);
+    gap: 10px;
+  }
+  .kpis .kpi {
+    padding: 14px;
+  }
+  .kpis .big {
+    font-size: 19px;
   }
 }
 .kpi {
