@@ -1,38 +1,32 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { ASSETS, DEFAULT_WEIGHTS, weightsLabel } from '../model/portfolio.js'
 
-// Доли в процентах (целые). Сумма всегда 100: при изменении одной доли остальные
-// меняются пропорционально своим текущим размерам.
+// Доли в процентах (целые). Каждый ползунок двигается сам по себе: остальные не подстраиваются.
+// Пока сумма не равна 100%, страница показывает последний набор долей, где сумма была ровно 100%.
 const weights = defineModel({ type: Object, required: true })
 const KEYS = ASSETS.map((a) => a.key)
+const toPct = (w) => Object.fromEntries(KEYS.map((k) => [k, Math.round((w[k] || 0) * 100)]))
 
-const pctOf = computed(() => Object.fromEntries(KEYS.map((k) => [k, Math.round((weights.value[k] || 0) * 100)])))
-const isDefault = computed(() => KEYS.every((k) => pctOf.value[k] === Math.round(DEFAULT_WEIGHTS[k] * 100)))
+const draft = ref(toPct(weights.value))
+const sum = computed(() => KEYS.reduce((s, k) => s + draft.value[k], 0))
+// Если доли сменились снаружи (кнопка «Вернуть», загрузка) — показываем их
+watch(weights, (w) => {
+  const p = toPct(w)
+  if (KEYS.some((k) => p[k] !== draft.value[k]) && sum.value === 100) draft.value = p
+})
+
+const isDefault = computed(() => KEYS.every((k) => draft.value[k] === Math.round(DEFAULT_WEIGHTS[k] * 100)))
 
 function setShare(key, raw) {
-  const v = Math.min(100, Math.max(0, Math.round(Number(raw) || 0)))
-  const cur = pctOf.value
-  const others = KEYS.filter((k) => k !== key)
-  const rest = 100 - v
-  const othersSum = others.reduce((s, k) => s + cur[k], 0)
-  const next = { [key]: v }
-  // Остаток делим пропорционально; если остальные все нули — поровну
-  const raws = others.map((k) => (othersSum > 0 ? (cur[k] / othersSum) * rest : rest / others.length))
-  const floors = raws.map(Math.floor)
-  let left = rest - floors.reduce((a, b) => a + b, 0)
-  // Недостающие проценты — тем, у кого больше дробная часть
-  const order = raws.map((r, i) => [r - floors[i], i]).sort((a, b) => b[0] - a[0])
-  for (const [, i] of order) {
-    if (left <= 0) break
-    floors[i] += 1
-    left -= 1
-  }
-  others.forEach((k, i) => (next[k] = floors[i]))
-  weights.value = Object.fromEntries(KEYS.map((k) => [k, next[k] / 100]))
+  draft.value = { ...draft.value, [key]: Math.min(100, Math.max(0, Math.round(Number(raw) || 0))) }
+  if (sum.value === 100) weights.value = Object.fromEntries(KEYS.map((k) => [k, draft.value[k] / 100]))
 }
 
-const reset = () => (weights.value = { ...DEFAULT_WEIGHTS })
+const reset = () => {
+  draft.value = toPct(DEFAULT_WEIGHTS)
+  weights.value = { ...DEFAULT_WEIGHTS }
+}
 </script>
 
 <template>
@@ -45,8 +39,8 @@ const reset = () => (weights.value = { ...DEFAULT_WEIGHTS })
         min="0"
         max="100"
         step="1"
-        :value="pctOf[a.key]"
-        :style="{ '--fill': pctOf[a.key] + '%', '--c': a.color }"
+        :value="draft[a.key]"
+        :style="{ '--fill': draft[a.key] + '%', '--c': a.color }"
         @input="setShare(a.key, $event.target.value)"
       />
       <span class="num-box">
@@ -56,21 +50,24 @@ const reset = () => (weights.value = { ...DEFAULT_WEIGHTS })
           max="100"
           step="1"
           inputmode="numeric"
-          :value="pctOf[a.key]"
+          :value="draft[a.key]"
           :aria-label="`Доля ${a.name}, %`"
           @change="setShare(a.key, $event.target.value)"
         />%
       </span>
     </div>
-    <div class="foot small muted">
-      <span>Сумма всегда 100%: остальные доли подстраиваются пропорционально.</span>
+    <div class="foot small">
+      <span v-if="sum === 100" class="muted">Сумма 100% ✓</span>
+      <span v-else class="warn" role="status">
+        <b>⚠ Сумма {{ sum }}%</b> — {{ sum > 100 ? `уберите ${sum - 100}%` : `добавьте ${100 - sum}%` }}.
+        Пока сумма не 100%, страница считает прошлые доли {{ weightsLabel(weights) }}.
+      </span>
       <button type="button" class="reset" :disabled="isDefault" @click="reset">
         Вернуть {{ weightsLabel(DEFAULT_WEIGHTS) }}
       </button>
     </div>
   </div>
 </template>
-
 <style scoped>
 .sliders {
   display: flex;
@@ -146,6 +143,9 @@ input[type='range']:focus-visible {
   gap: 8px;
   flex-wrap: wrap;
   margin-top: 2px;
+}
+.warn {
+  color: var(--bad-text);
 }
 .reset {
   font: inherit;

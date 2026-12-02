@@ -27,6 +27,7 @@ import RiskMatrix from './components/RiskMatrix.vue'
 import CorrelationTable from './components/CorrelationTable.vue'
 import RebalanceSection from './components/RebalanceSection.vue'
 import WeightSliders from './components/WeightSliders.vue'
+import StressTest from './components/StressTest.vue'
 
 // Целевые доли — ползунки в шапке. Запоминаются в браузере (только удобство, без него всё работает).
 const WEIGHTS_KEY = 'portfel.weights'
@@ -214,6 +215,17 @@ const lastMonth = monthLabel(sims.value.none.months[last])
         </p>
       </header>
       <Episodes :sim="sim" />
+    </section>
+
+    <section class="section" id="stress">
+      <header>
+        <h2>Стресс-тест: кризисы, которых в этих 15 годах не было</h2>
+        <p>
+          Что будет с портфелем сегодня при резком шоке и при десятилетии без роста. Рядом для сравнения — исходные
+          доли и вариант с упором на S&P 500 и золото, который выбирал оптимизатор.
+        </p>
+      </header>
+      <StressTest :sim="sim" />
     </section>
 
     <section class="section">
