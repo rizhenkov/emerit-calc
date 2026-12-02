@@ -2,6 +2,7 @@ import { MARKET } from '../data/market.js'
 import { CPI_NOV } from '../data/edo.js'
 import { LIMITS_2027, TARIFF, skalaTax } from '../data/accounts.js'
 import { PRICES_PLN, MARKET_KEYS } from './portfolio.js'
+import { VENUE_PRICES } from './instruments.js'
 
 /*
  * Пенсия начинается «сегодня» (последний месяц данных). Будущего в данных нет, поэтому
@@ -33,7 +34,14 @@ for (let y = 2002; y <= 2025; y++) {
   const r = Object.fromEntries(MARKET_KEYS.map((k) => [k, PRICES_PLN[k][b] / PRICES_PLN[k][a] - 1]))
   // EDO: инфляция прошлого ноября (отрицательная = 0) + маржа — так считается ставка следующего года
   r.edo = Math.max(CPI_NOV[y - 1], 0) / 100 + EDO_MARGIN
-  ALL_HIST_YEARS.push({ year: y, r, cpi: CPI_NOV[y] / 100 })
+  // Те же годы для реальных ETF на площадках: зарубежные (IWDA, CSPX, IGLN…) и GPW (PZU ETF с PLN-хеджем и др.)
+  const rv = Object.fromEntries(
+    Object.entries(VENUE_PRICES).map(([venue, pr]) => [
+      venue,
+      { ...Object.fromEntries(MARKET_KEYS.map((k) => [k, pr[k][b] / pr[k][a] - 1])), edo: r.edo },
+    ]),
+  )
+  ALL_HIST_YEARS.push({ year: y, r, rv, cpi: CPI_NOV[y] / 100 })
 }
 // Будущее всегда собирается из всех лет — независимо от того, сколько лет человек копил:
 // срок накоплений влияет на капитал, но не на то, каким будет рынок дальше.
@@ -83,10 +91,21 @@ export function splitContributions(wrapper, start, yearly, years) {
   return out
 }
 
-// Доли стоимости по счетам принимаем равными долям взносов (во всех счетах одни и те же доли активов)
-function legsOf(split) {
-  const total = split.ike + split.ikze + split.taxable
-  return ['ikze', 'ike', 'taxable'].filter((k) => split[k] > 0).map((k) => ({ type: k, share: split[k] / total }))
+const NO_FEE = { fixed: 0, edoPct: 0, oki: 0 }
+/**
+ * Счета на старте пенсии. Если структура выбрана в блоке «Где держать» — p.pots (точные суммы, доли активов,
+ * площадка ETF, сборы). Иначе — приблизительно: доли стоимости равны долям взносов, во всех счетах одни и те же
+ * доли активов, цены без комиссий фондов («идеальные» ряды верха страницы).
+ */
+function potsOf(p) {
+  if (p.pots) return p.pots
+  const total = p.split.ike + p.split.ikze + p.split.taxable
+  return ['ikze', 'ike', 'taxable']
+    .filter((k) => p.split[k] > 0)
+    .map((k) => {
+      const share = p.split[k] / total
+      return { type: k, venue: 'ideal', value: p.capital * share, basis: p.basis * share, mix: p.weights, fee: NO_FEE, sellCost: 0 }
+    })
 }
 
 /**
@@ -97,6 +116,7 @@ function grossFor(type, net, age, profit, other, rulesOk) {
   if (net <= 0) return 0
   const belka = (n) => n / (1 - TARIFF.belka * profit)
   if (type === 'taxable') return belka(net)
+  if (type === 'oki') return net // в OKI налог платится ежегодно со стоимости, при выплате — ничего
   if (type === 'ike') return rulesOk && age >= RULES.ikeAge ? net : belka(net) // до 60 — zwrot: 19% с прибыли
   // IKZE
   if (rulesOk && age >= RULES.ikzeAge) return net / (1 - TARIFF.ikzeExit)
@@ -114,27 +134,33 @@ function grossFor(type, net, age, profit, other, rulesOk) {
 
 /**
  * Прогон всех сценариев.
- *  p: { capital, basis, split, weights, monthly, age, targetAge, haircut, zus, zusAge, savedYears }
- *  split — взносы по счетам из splitContributions
+ *  p: { capital, basis, split | pots, weights, monthly, age, targetAge, haircut, zus, zusAge, savedYears }
+ *  split — взносы по счетам из splitContributions (приблизительно), pots — точные счета из simulateStructure
  *  detail: собирать ли перцентили стоимости по годам и налоги (для графика)
  */
 export function runRetirement(p, { detail = false } = {}) {
   const horizon = MAX_AGE - p.age
   const rulesOk = p.savedYears >= RULES.minYears
   const hist = HIST_YEARS
-  // Годовая доходность портфеля при ежегодной ребалансировке к целевым долям
-  const yearR = hist.map((h) =>
-    Object.entries(p.weights).reduce((s, [k, w]) => s + w * (h.r[k] + (EQUITY.includes(k) ? -p.haircut : 0)), 0),
-  )
-  const legTpl = legsOf(p.split)
+  // Годовая доходность каждого счёта при ежегодной ребалансировке внутри счёта к его долям
+  const legTpl = potsOf(p)
+    .filter((x) => x.value > 0)
+    .map((x) => ({
+      ...x,
+      yearR: hist.map((h) => {
+        const src = x.venue === 'ideal' ? h.r : h.rv[x.venue]
+        return Object.entries(x.mix).reduce((s, [k, w]) => s + w * (src[k] + (EQUITY.includes(k) ? -p.haircut : 0)), 0)
+      }),
+    }))
   const lasted = new Float64Array(PATHS)
   const real = detail ? Array.from({ length: horizon + 1 }, () => new Float64Array(PATHS)) : null
   let taxEarly = 0 // налоги до 60/65 (в сегодняшних злотых), сумма по всем сценариям
   let taxTotal = 0
   let withdrawnTotal = 0
+  let costTotal = 0 // сборы за счета, налог OKI и комиссии за продажу
 
   for (let s = 0; s < PATHS; s++) {
-    const legs = legTpl.map((l) => ({ type: l.type, v: p.capital * l.share, b: p.basis * l.share }))
+    const legs = legTpl.map((l) => ({ ...l, v: l.value, b: l.basis }))
     let infl = 1
     let done = horizon
     if (real) real[0][s] = p.capital
@@ -142,10 +168,25 @@ export function runRetirement(p, { detail = false } = {}) {
       const age = p.age + t
       const zus = age >= p.zusAge ? p.zus * 12 * infl : 0
       const need = Math.max(0, p.monthly * 12 * infl - zus)
+      // Сборы за год: плата за счёт, % от EDO в Super IKE, налог OKI со стоимости EDO сверх освобождения
+      let fees = 0
+      for (const l of legs) {
+        if (l.v <= 0) continue
+        const edoV = l.v * (l.mix.edo || 0)
+        const fee = Math.min(l.v, l.fee.fixed + l.fee.edoPct * edoV + l.fee.oki * Math.max(edoV - LIMITS_2027.okiSavings, 0))
+        l.v -= fee
+        fees += fee
+      }
       const total = legs.reduce((a, l) => a + l.v, 0)
       let gross = 0
+      let taxYear = 0
       const g = legs.map((l) => {
-        const x = total > 0 ? grossFor(l.type, (need * l.v) / total, age, l.v > 0 ? Math.max(0, 1 - l.b / l.v) : 0, zus, rulesOk) : 0
+        if (total <= 0) return 0
+        const net = (need * l.v) / total
+        const afterTax = grossFor(l.type, net, age, l.v > 0 ? Math.max(0, 1 - l.b / l.v) : 0, zus, rulesOk)
+        const x = afterTax / (1 - l.sellCost * (1 - (l.mix.edo || 0))) // комиссия и обмен валюты при продаже ETF
+        taxYear += afterTax - net
+        fees += x - afterTax
         gross += x
         return x
       })
@@ -154,15 +195,14 @@ export function runRetirement(p, { detail = false } = {}) {
         if (real) for (let u = t + 1; u <= horizon; u++) real[u][s] = 0
         break
       }
-      const tax = gross - need
-      taxTotal += tax / infl
+      taxTotal += taxYear / infl
+      costTotal += fees / infl
       withdrawnTotal += need / infl
-      if (age < RULES.ikzeAge) taxEarly += tax / infl
+      if (age < RULES.ikzeAge) taxEarly += taxYear / infl
       const yi = Math.floor(SEQ_U[s][t] * hist.length)
-      const r = yearR[yi]
       legs.forEach((l, i) => {
         if (l.v > 0) l.b -= (l.b * g[i]) / l.v
-        l.v = (l.v - g[i]) * (1 + r)
+        l.v = (l.v - g[i]) * (1 + l.yearR[yi])
       })
       infl *= 1 + hist[yi].cpi
       if (real) real[t + 1][s] = legs.reduce((a, l) => a + l.v, 0) / infl
@@ -181,7 +221,8 @@ export function runRetirement(p, { detail = false } = {}) {
     success: lasted.filter((x) => x >= need - 1e-9).length / PATHS,
     rulesOk,
     taxEarly: Math.max(0, taxEarly / PATHS),
-    taxShare: withdrawnTotal > 0 ? Math.max(0, taxTotal / (taxTotal + withdrawnTotal)) : 0,
+    taxShare: withdrawnTotal > 0 ? Math.max(0, taxTotal / (taxTotal + costTotal + withdrawnTotal)) : 0,
+    costShare: withdrawnTotal > 0 ? Math.max(0, costTotal / (taxTotal + costTotal + withdrawnTotal)) : 0,
   }
   if (real) {
     res.bands = real.map((row) => {
@@ -195,7 +236,7 @@ export function runRetirement(p, { detail = false } = {}) {
 // Самая большая сумма в месяц, при которой деньги доживают до targetAge в `level` сценариев
 export function safeMonthly(p, level = 0.9) {
   let lo = 0
-  let hi = p.capital / 12 // всё за год — заведомо не хватит
+  let hi = p.capital / 12 + 1 // всё за год — заведомо не хватит
   for (let i = 0; i < 18; i++) {
     const m = (lo + hi) / 2
     if (runRetirement({ ...p, monthly: m }).success >= level) lo = m

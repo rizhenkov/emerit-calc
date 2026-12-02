@@ -6,7 +6,9 @@ import { simulate, weightsLabel, START_AMOUNT, YEARLY_AMOUNT, MAX_YEARS, startYe
 import { MARKET } from '../data/market.js'
 import { runRetirement, safeMonthly, splitContributions, HIST_YEARS, WRAPPERS, RULES, MAX_AGE, EDO_MARGIN } from '../model/retirement.js'
 import { PRESETS } from '../data/presets.js'
-import { SKALA, LIMITS_2027 } from '../data/accounts.js'
+import { SKALA, LIMITS_2027, STRUCTURES, TARIFF } from '../data/accounts.js'
+import { simulateStructure } from '../model/accounts.js'
+import { accountChoice, taxOpts, taxOf } from '../state/accountChoice.js'
 import { pln, kpln, pct, monthLabel, yearsWord } from '../format.js'
 
 const props = defineProps({ weights: Object, mode: String })
@@ -45,16 +47,15 @@ const haircuts = [
   { key: 0.06, label: 'Плохо: акции −6 п.п.' },
 ]
 
+// Структура, выбранная в блоке «Где держать»: тогда суммы по счетам точные, вопрос «Где лежат деньги» не нужен
+const chosen = computed(() => STRUCTURES.find((x) => x.key === accountChoice.structure) || null)
+const clearChoice = () => (accountChoice.structure = null)
+
 const split = computed(() => splitContributions(f.wrapper, f.start, f.yearly, savedYears.value))
 const basis = computed(() => split.value.ike + split.value.ikze + split.value.taxable)
 
 function paramsFor(weights) {
-  const s = simulate(weights, props.mode, { startYears: savedYears.value, start: f.start, yearly: f.yearly })
-  return {
-    capital: s.total[s.total.length - 1],
-    basis: basis.value,
-    split: split.value,
-    weights: s.weights,
+  const common = {
     monthly: f.monthly,
     age: f.age,
     targetAge: Math.max(f.targetAge, f.age + 1),
@@ -62,6 +63,29 @@ function paramsFor(weights) {
     zus: f.zus,
     zusAge: f.zusAge,
     savedYears: savedYears.value,
+  }
+  if (chosen.value) {
+    const r = simulateStructure(chosen.value, { tax: taxOf(taxOpts), weights, startYears: savedYears.value, start: f.start, yearly: f.yearly })
+    const pots = r.pots.filter((x) => x.value > 0.5)
+    return {
+      ...common,
+      capital: pots.reduce((a, x) => a + x.value, 0),
+      basis: pots.reduce((a, x) => a + x.basis, 0),
+      pots,
+      contributed: r.contributed,
+      refunds: r.refunds,
+      ikeOverflow: r.ikeOverflow,
+      edoOverflow: r.edoOverflow,
+      weights,
+    }
+  }
+  const s = simulate(weights, props.mode, { startYears: savedYears.value, start: f.start, yearly: f.yearly })
+  return {
+    capital: s.total[s.total.length - 1],
+    basis: basis.value,
+    split: split.value,
+    weights: s.weights,
+    ...common,
   }
 }
 
@@ -80,8 +104,27 @@ const splitNote = computed(() => {
   const over = f.wrapper !== 'taxable' && s.taxable > 0 ? ' — не влезло в годовые лимиты' : ''
   return `Взносы: ${parts.join(', ')}${over}. Лимиты 2027: IKE ${pln(LIMITS_2027.ike)}, IKZE для JDG ${pln(LIMITS_2027.ikzeSelfEmployed)} в год.`
 })
+// Какие счета есть: из выбранной структуры или из приблизительного «Где лежат деньги»
+const wraps = computed(() => {
+  if (params.value.pots) {
+    const types = new Set(params.value.pots.map((x) => x.type))
+    return { ike: types.has('ike'), ikze: types.has('ikze'), taxable: types.has('taxable'), oki: types.has('oki'), gpw: params.value.pots.some((x) => x.venue === 'gpw') }
+  }
+  return { ike: f.wrapper !== 'taxable', ikze: f.wrapper === 'ikze', taxable: f.wrapper === 'taxable', oki: false, gpw: false }
+})
+// Точные счета: сколько где лежит к пенсии
+const potsNote = computed(() => {
+  const pr = params.value
+  if (!pr.pots) return ''
+  const parts = pr.pots.map((x) => `${x.label} ${pln(x.value)}`)
+  const extra = []
+  if (pr.ikeOverflow > 1) extra.push(`${pln(pr.ikeOverflow)} взносов не влезли в лимит IKE ${pln(LIMITS_2027.ike)} в год и ушли на обычные счета`)
+  if (pr.edoOverflow > 1) extra.push(`${pln(pr.edoOverflow)} EDO не влезли в лимит IKZE`)
+  if (pr.refunds > 1) extra.push(`вычет IKZE ${pln(pr.refunds)} вложен вместе со взносами`)
+  return `${parts.join(' · ')}.${extra.length ? ' ' + extra.join('; ') + '.' : ''}`
+})
 const isEarly = computed(
-  () => (f.wrapper !== 'taxable' && f.age < RULES.ikeAge) || (f.wrapper === 'ikze' && f.age < RULES.ikzeAge) || savedYears.value < RULES.minYears,
+  () => (wraps.value.ike && f.age < RULES.ikeAge) || (wraps.value.ikze && f.age < RULES.ikzeAge) || savedYears.value < RULES.minYears,
 )
 const worstEquityYear = Math.min(...hist.map((h) => h.r.sp500))
 
@@ -90,7 +133,7 @@ const presetRows = shallowRef([])
 const busy = ref(false)
 let timer
 watch(
-  () => [JSON.stringify(f), savedYears.value, props.mode],
+  () => [JSON.stringify(f), savedYears.value, props.mode, accountChoice.structure, JSON.stringify(taxOpts)],
   () => {
     busy.value = true
     clearTimeout(timer)
@@ -117,26 +160,37 @@ const lastFor = (lasted) =>
 const early = computed(() => {
   const items = []
   const ok = savedYears.value >= RULES.minYears
-  if (!ok && f.wrapper !== 'taxable')
+  const w = wraps.value
+  if (!ok && (w.ike || w.ikze))
     items.push({
       bad: true,
       text: `Взносы были только в ${savedYears.value} ${yearsWord(savedYears.value)} — меньше ${RULES.minYears} календарных лет. Льготы IKE и IKZE не действуют ни в каком возрасте: любая выплата считается досрочным возвратом (zwrot) с налогом.`,
     })
-  if (f.wrapper !== 'taxable' && f.age < RULES.ikeAge)
+  if (w.ike && f.age < RULES.ikeAge)
     items.push({
       bad: true,
       text: `IKE до ${RULES.ikeAge} лет (ещё ${RULES.ikeAge - f.age} ${yearsWord(RULES.ikeAge - f.age)}): деньги можно забрать только как zwrot — налог Белки 19% с прибыли в каждой выплате. С ${RULES.ikeAgeEarly} лет без налога, если у вас уже есть право на пенсию (например, по стажу); модель этого не учитывает.`,
     })
-  if (f.wrapper === 'ikze' && f.age < RULES.ikzeAge)
+  if (w.ikze && f.age < RULES.ikzeAge)
     items.push({
       bad: f.age < RULES.ikzeAge,
       text: `IKZE до ${RULES.ikzeAge} лет: zwrot — вся выплата (не только прибыль) идёт в доход по шкале PIT: 0% до ${pln(SKALA.free)} дохода в год, ${SKALA.low * 100}% до ${pln(SKALA.threshold)}, ${SKALA.high * 100}% выше. Без других доходов небольшие выплаты бывают даже дешевле, чем 10% после ${RULES.ikzeAge}. Пенсия ZUS добавляется к доходу и съедает kwotę wolną.`,
     })
-  if (f.wrapper === 'ikze' && f.age >= RULES.ikzeAge && ok)
+  if (w.ikze && f.age >= RULES.ikzeAge && ok)
     items.push({ text: `IKZE после ${RULES.ikzeAge}: 10% ryczałt со всей выплаты.` })
-  if (f.wrapper !== 'taxable' && f.age >= RULES.ikeAge && ok) items.push({ text: `IKE после ${RULES.ikeAge}: выплаты без налога, разом или частями.` })
-  if (f.wrapper === 'taxable')
-    items.push({ text: 'Обычный счёт: возраст не важен, но с прибыли в каждой продаже — 19% налога Белки, всю жизнь.' })
+  if (w.ike && f.age >= RULES.ikeAge && ok) items.push({ text: `IKE после ${RULES.ikeAge}: выплаты без налога, разом или частями.` })
+  if (w.taxable)
+    items.push({
+      text: `${params.value.pots && (w.ike || w.ikze) ? 'Обычные счета (то, что не влезло в IKE/IKZE)' : 'Обычный счёт'}: возраст не важен, но с прибыли в каждой продаже — 19% налога Белки, всю жизнь.`,
+    })
+  if (w.oki)
+    items.push({
+      text: `OKI: при выплатах налога нет, но каждый год ${pct(TARIFF.oki.rate)} со стоимости облигаций сверх ${pln(LIMITS_2027.okiSavings)} (с 2028 года ставка — 19% от ставки NBP).`,
+    })
+  if (w.gpw)
+    items.push({
+      text: `PKO Super IKE: только ETF с GPW. MSCI World и золото — PZU ETF с хеджем злотого (TER 0,6% и 0,4%), поэтому в кризис их не поддерживает падение злотого; MSCI Europe на GPW нет — эта доля считается как MSCI World. Плюс ${pln(TARIFF.superIke.fixedYear)} в год и ${pct(TARIFF.superIke.edoPctYear)} от облигаций.`,
+    })
   if (f.age < f.zusAge)
     items.push({
       text: `Пенсия ZUS — с ${f.zusAge} лет (по закону женщины с 60, мужчины с 65). До этого всё — из портфеля${f.zus > 0 ? `, после — портфель доплачивает разницу до ${pln(f.monthly)}` : ''}.`,
@@ -158,8 +212,8 @@ const option = computed(() => {
   const spread = bands.map((b) => Math.round(b.p90 - b.p10))
   const mid = bands.map((b) => Math.round(b.p50))
   const marks = [{ xAxis: String(params.value.targetAge), label: { formatter: `цель ${params.value.targetAge}` } }]
-  if (f.wrapper !== 'taxable' && f.age < RULES.ikeAge) marks.push({ xAxis: String(RULES.ikeAge), label: { formatter: 'IKE без налога' } })
-  if (f.wrapper === 'ikze' && f.age < RULES.ikzeAge) marks.push({ xAxis: String(RULES.ikzeAge), label: { formatter: 'IKZE 10%' } })
+  if (wraps.value.ike && f.age < RULES.ikeAge) marks.push({ xAxis: String(RULES.ikeAge), label: { formatter: 'IKE без налога' } })
+  if (wraps.value.ikze && f.age < RULES.ikzeAge) marks.push({ xAxis: String(RULES.ikzeAge), label: { formatter: 'IKZE 10%' } })
   return {
     ...base,
     grid: { ...base.grid, top: 28 },
@@ -250,12 +304,19 @@ const option = computed(() => {
         <span class="in"><input type="number" min="50" :max="MAX_AGE" :value="f.targetAge" @change="setNum('targetAge', $event.target.value, 50, MAX_AGE)" /> лет</span>
         <span class="small muted">в 60 лет мужчинам в среднем остаётся ещё 20 лет, женщинам — 24,7 (GUS 2025); половина живёт дольше</span>
       </label>
-      <div class="fld">
+      <div v-if="chosen" class="fld wide">
+        <span class="small muted">Где лежат деньги — выбрано в блоке <a href="#accounts">«Где держать»</a></span>
+        <span class="chosen-name"
+          ><b>{{ chosen.name }}</b> <button type="button" class="link-btn" @click="clearChoice">указать приблизительно</button></span
+        >
+        <span class="small muted">{{ potsNote }} Накопление — как там: взносы по долям без продаж, с комиссиями, сборами и вычетом IKZE.</span>
+      </div>
+      <div v-else class="fld">
         <span class="small muted">Где лежат деньги</span>
         <div class="seg" role="radiogroup" aria-label="Счёт">
           <button v-for="w in WRAPPERS" :key="w.key" type="button" role="radio" :aria-checked="f.wrapper === w.key" :class="{ active: f.wrapper === w.key }" @click="f.wrapper = w.key">{{ w.label }}</button>
         </div>
-        <span class="small muted">{{ splitNote }}</span>
+        <span class="small muted">{{ splitNote }} Точнее — выберите вариант в блоке <a href="#accounts">«Где держать»</a>.</span>
       </div>
       <div class="fld">
         <span class="small muted">Будущие доходности</span>
@@ -281,7 +342,7 @@ const option = computed(() => {
     <div class="card kpi">
       <span class="small muted">Капитал к пенсии</span>
       <b class="big">{{ pln(params.capital) }}</b>
-      <span class="small muted">{{ weightsLabel(weights) }} · вложено {{ pln(params.basis) }}</span>
+      <span class="small muted">{{ weightsLabel(weights) }} · вложено {{ pln(params.contributed ?? params.basis) }}</span>
     </div>
     <div class="card kpi">
       <span class="small muted">Снимаете в первый год</span>
@@ -326,6 +387,7 @@ const option = computed(() => {
       <ul>
         <li v-for="(it, i) in early" :key="i" :class="{ warn: it.bad }">{{ it.text }}</li>
         <li v-if="res.taxShare > 0.001">Всего на налоги уходит около {{ pct(res.taxShare) }} снятых денег.</li>
+        <li v-if="res.costShare > 0.001">На сборы за счета, налог OKI и комиссии при продаже — ещё около {{ pct(res.costShare) }}.</li>
       </ul>
     </div>
   </div>
@@ -372,13 +434,20 @@ const option = computed(() => {
   </div>
 
   <p class="small muted method">
-    Как считается: пенсия начинается сегодня ({{ monthLabel(today) }}) с капиталом, который получился бы при выбранных долях и режиме
-    ребалансировки за последние {{ savedYears }} {{ yearsWord(savedYears) }} накоплений. Будущее неизвестно, поэтому каждый
+    Как считается: пенсия начинается сегодня ({{ monthLabel(today) }}) с капиталом, который получился бы при выбранных долях и
+    <template v-if="chosen">структуре счетов «{{ chosen.name }}»</template><template v-else>режиме ребалансировки</template> за последние {{ savedYears }} {{ yearsWord(savedYears) }} накоплений. Будущее неизвестно, поэтому каждый
     будущий год — случайный реальный год {{ histSpan }} целиком: доходности всех
     активов в злотых и инфляция того же года; 1000 таких сценариев. Деньги снимаются раз в год в начале года, после
-    этого портфель возвращается к целевым долям. EDO в будущем — инфляция прошлого года + маржа {{ pct(EDO_MARGIN) }}.
-    Не учтены комиссии брокера и досрочного выкупа EDO, плата за счёт, налог OKI; вычет IKZE при взносах не добавлен к
-    капиталу. Годы будущего не зависят от того, сколько лет вы копили: срок накоплений меняет только капитал. «Скромнее» и «плохо» снижают доходность акций каждого года.
+    этого каждый счёт возвращается к своим долям. EDO в будущем — инфляция прошлого года + маржа {{ pct(EDO_MARGIN) }}.
+    <template v-if="chosen">
+      Каждый счёт живёт со своими ETF (на GPW — PZU ETF с хеджем, у зарубежного брокера — IWDA, CSPX, IGLN), сборами,
+      налогом OKI и комиссией при продаже; деньги снимаются со всех счетов пропорционально. Не учтена только комиссия
+      досрочного выкупа EDO вне IKE.
+    </template>
+    <template v-else>
+      Не учтены комиссии брокера и фондов, досрочный выкуп EDO, плата за счёт, налог OKI; вычет IKZE при взносах не
+      добавлен к капиталу — для точного расчёта выберите вариант в блоке «Где держать».
+    </template> Годы будущего не зависят от того, сколько лет вы копили: срок накоплений меняет только капитал. «Скромнее» и «плохо» снижают доходность акций каждого года.
   </p>
 </template>
 
@@ -499,5 +568,24 @@ td.name span {
 .method {
   margin-top: 12px;
   max-width: 860px;
+}
+.fld.wide {
+  grid-column: 1 / -1;
+}
+.chosen-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+.link-btn {
+  border: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text-2);
+  text-decoration: underline;
+  cursor: pointer;
 }
 </style>

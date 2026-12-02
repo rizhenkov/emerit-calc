@@ -1,36 +1,21 @@
 <script setup>
-import { computed, reactive, watch } from 'vue'
+import { computed } from 'vue'
 import { STRUCTURES, RYCZALT_RATES, ACCOUNT_FACTS, ACCOUNT_SOURCES, TARIFF, ikzeRefund, ikzeLimit, SKALA } from '../data/accounts.js'
 import { simulateStructure } from '../model/accounts.js'
 import { startYearOf } from '../model/portfolio.js'
 import { VENUE_PRICES_BASE, VENUE_PRICES_NO_HEDGE } from '../model/instruments.js'
-import { pln, pct, kpln } from '../format.js'
+import { pln, pct, kpln, yearsWord } from '../format.js'
+import { taxOpts as opts, accountChoice, taxOf } from '../state/accountChoice.js'
 
 const props = defineProps({ ideal: Number, weights: Object, years: { type: Number, default: 15 } })
 const startYear = computed(() => startYearOf(props.years))
+const yearsLabel = computed(() => `${props.years} ${yearsWord(props.years)}`)
 
-// Настройки налога: считать ли IKZE и от какой формы налогообложения считается вычет
-const STORAGE_KEY = 'portfel.tax'
-const DEFAULTS = { ikze: true, regime: 'ryczalt', rate: 0.12, income: 150000 }
-let saved = {}
-try {
-  saved = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}
-} catch {}
-const opts = reactive({
-  ikze: typeof saved.ikze === 'boolean' ? saved.ikze : DEFAULTS.ikze,
-  regime: saved.regime === 'skala' ? 'skala' : 'ryczalt',
-  rate: RYCZALT_RATES.includes(saved.rate) ? saved.rate : DEFAULTS.rate,
-  income: Number.isFinite(saved.income) && saved.income >= 0 ? saved.income : DEFAULTS.income,
-})
-watch(opts, (v) => {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(v))
-  } catch {}
-})
-
-const tax = computed(() =>
-  opts.regime === 'ryczalt' ? { regime: 'ryczalt', rate: opts.rate } : { regime: 'skala', income: Math.max(Number(opts.income) || 0, 0) },
-)
+// Настройки налога (общие с пенсионным блоком): считать ли IKZE и от какой формы налогообложения считается вычет
+const tax = computed(() => taxOf(opts))
+// Выбранная структура уходит в пенсионный блок; повторный клик снимает выбор
+const chosenStructure = computed(() => STRUCTURES.find((s) => s.key === accountChoice.structure))
+const choose = (key) => (accountChoice.structure = accountChoice.structure === key ? null : key)
 // Эффективная ставка вычета для типичного взноса в IKZE (~10 тыс. в год)
 const TYPICAL_IKZE = 10000
 const rateEff = computed(() => ikzeRefund(tax.value, TYPICAL_IKZE) / TYPICAL_IKZE)
@@ -168,10 +153,11 @@ const rateBtn = (r) => String(+(r * 100).toFixed(1)).replace('.', ',') + '%'
             <th>Налоги</th>
             <th v-if="opts.ikze">Вычет IKZE</th>
             <th>Против Super IKE</th>
+            <th>Для пенсии</th>
           </tr>
         </thead>
         <tbody>
-          <tr v-for="x in results" :key="x.key">
+          <tr v-for="x in results" :key="x.key" :class="{ chosen: accountChoice.structure === x.key }">
             <td>{{ x.name }}</td>
             <td><b>{{ pln(x.r.net) }}</b></td>
             <td :title="`брокер ${pln(x.r.cost.commissions)}, валюта ${pln(x.r.cost.fx)}, ведение счетов ${pln(x.r.cost.accountFees)}, выкуп EDO ${pln(x.r.cost.edoRedeem)}`">
@@ -184,10 +170,31 @@ const rateBtn = (r) => String(+(r * 100).toFixed(1)).replace('.', ',') + '%'
             <td :class="x.vsSuper > 0.5 ? 'pos' : x.vsSuper < -0.5 ? 'neg' : ''">
               {{ Math.abs(x.vsSuper) < 0.5 ? '—' : (x.vsSuper > 0 ? '+' : '') + pln(x.vsSuper) }}
             </td>
+            <td>
+              <button
+                type="button"
+                class="pick"
+                :class="{ on: accountChoice.structure === x.key }"
+                :aria-pressed="accountChoice.structure === x.key"
+                @click="choose(x.key)"
+              >
+                {{ accountChoice.structure === x.key ? '✓ Мой вариант' : 'Выбрать' }}
+              </button>
+            </td>
           </tr>
         </tbody>
       </table>
     </div>
+    <p class="small muted" style="margin-top: 10px">
+      <template v-if="chosenStructure">
+        Выбран вариант «{{ chosenStructure.name }}» — <a href="#pension">пенсионный блок</a> считает по нему: точные
+        суммы на каждом счёте, их комиссии, сборы и налоги при выплатах.
+      </template>
+      <template v-else>
+        Нажмите «Выбрать» в строке своего варианта — <a href="#pension">пенсионный блок</a> возьмёт из него точные
+        суммы по счетам, комиссии и налоги вместо приблизительного «Где лежат деньги».
+      </template>
+    </p>
   </div>
 
   <div class="card small takeaways" style="margin-top: 16px">
@@ -195,13 +202,13 @@ const rateBtn = (r) => String(+(r * 100).toFixed(1)).replace('.', ',') + '%'
     <p class="verdict">
       <b>При этих настройках лучше всего — {{ best.name }}</b>:
       <template v-if="best.key === 'superike'">он и самый простой.</template>
-      <template v-else>{{ best.vsSuper > 0 ? '+' : '' }}{{ pln(best.vsSuper) }} против PKO Super IKE за 15 лет ({{ pct(best.vsSuper / by.superike.r.net, true) }}).</template>
+      <template v-else>{{ best.vsSuper > 0 ? '+' : '' }}{{ pln(best.vsSuper) }} против PKO Super IKE за {{ yearsLabel }} ({{ pct(best.vsSuper / by.superike.r.net, true) }}).</template>
     </p>
     <p>
       <b>Главное — налоги, а не комиссии.</b> Комиссии и сборы во всех вариантах — {{ kpln(Math.min(...results.map((x) => x.r.costsTotal))) }}–{{
         kpln(Math.max(...results.map((x) => x.r.costsTotal)))
       }}
-      zł за 15 лет. А без IKE налог Белки забирает {{ kpln(by.taxable.r.taxTotal) }} zł. Любой вариант с IKE уже
+      zł за {{ yearsLabel }}. А без IKE налог Белки забирает {{ kpln(by.taxable.r.taxTotal) }} zł. Любой вариант с IKE уже
       решает 90% задачи.
     </p>
     <p>
@@ -288,7 +295,7 @@ const rateBtn = (r) => String(+(r * 100).toFixed(1)).replace('.', ',') + '%'
         MSCI Europe на GPW нет: в Super IKE эта доля считается как PZU ETF MSCI World.
       </template>
       <template v-if="by['alior-ikze'] && by['alior-ikze'].r.edoOverflow > 0.5">
-        При такой доле EDO не помещается в лимит IKZE: {{ kpln(by['alior-ikze'].r.edoOverflow) }} zł EDO за 15 лет
+        При такой доле EDO не помещается в лимит IKZE: {{ kpln(by['alior-ikze'].r.edoOverflow) }} zł EDO за {{ yearsLabel }}
         куплено на обычный счёт с налогом Белки.
       </template> При двух счетах полная ребалансировка между
       EDO и ETF невозможна — только через распределение взносов, а взнос в IKZE ограничен лимитом. В Super IKE
@@ -509,5 +516,27 @@ const rateBtn = (r) => String(+(r * 100).toFixed(1)).replace('.', ',') + '%'
   .bar-row .diff {
     display: none;
   }
+}
+.pick {
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+  padding: 3px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-2);
+  cursor: pointer;
+}
+.pick.on {
+  border-color: var(--series-1);
+  color: var(--text);
+  font-weight: 600;
+}
+.pick:focus-visible {
+  outline: 2px solid var(--series-1);
+}
+tr.chosen td {
+  background: var(--surface-2);
 }
 </style>

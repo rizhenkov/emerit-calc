@@ -23,19 +23,33 @@ const LAST = N - 1
 function marketLegs(kind, ikzeCap) {
   switch (kind) {
     case 'pko':
-      return [{ id: 'pko', costs: TARIFF.superIke, venue: 'gpw' }]
+      return [{ id: 'pko', costs: TARIFF.superIke, venue: 'gpw', ike: true }]
     case 'alior':
-      return [{ id: 'alior-ike', costs: TARIFF.alior, venue: 'foreign' }]
+      return [{ id: 'alior-ike', costs: TARIFF.alior, venue: 'foreign', ike: true }]
     case 'taxable':
-      return [{ id: 'broker', costs: TARIFF.alior, venue: 'foreign', belka: true }]
+      return [brokerLeg()]
     case 'ikze+pko':
       return [
         { id: 'alior-ikze', costs: TARIFF.alior, venue: 'foreign', ikze: true, cap: ikzeCap },
-        { id: 'pko', costs: TARIFF.superIke, venue: 'gpw' },
+        { id: 'pko', costs: TARIFF.superIke, venue: 'gpw', ike: true },
       ]
     default:
       throw new Error(`Неизвестный тип рыночного счёта: ${kind}`)
   }
+}
+
+const brokerLeg = () => ({ id: 'broker', costs: TARIFF.alior, venue: 'foreign', belka: true })
+
+// Подписи счетов для пенсионного блока
+const POT_LABELS = {
+  'pko-ike': 'PKO Super IKE',
+  'alior-ike': 'Alior IKE',
+  'alior-ikze': 'Alior IKZE',
+  'edo-ikze': 'IKZE-Obligacje',
+  'edo-oki': 'OKI (EDO)',
+  'edo-taxable': 'EDO на обычном счёте',
+  broker: 'Обычный брокерский счёт',
+  cash: 'Деньги на счёте',
 }
 
 // yearNo — номер взноса с начала (0 — первый): для акций брокера, действующих первые годы
@@ -45,13 +59,14 @@ const commissionOf = (c, amount, yearNo = Infinity) =>
 /**
  * Симуляция одной структуры счетов (взнос делится по целевым долям, без продаж).
  * EDO сверх лимита IKZE (если IKZE для EDO не хватает) уходит на обычный счёт с налогом Белки.
+ * Всё, что не влезает в годовой лимит IKE, — на обычные счета (EDO с Белкой, ETF у брокера).
  * Ежегодные сборы и налоги списываются из следующего январского взноса,
- * возврат PIT за IKZE добавляется к следующему взносу — из кармана всегда 25 000 zł в год.
+ * возврат PIT за IKZE добавляется к следующему взносу — из кармана start, затем yearly в год.
  * В конце всё переводится в деньги «на руки»: налоги при выводе, комиссии за продажу, выкуп EDO.
  */
 export function simulateStructure(
   struct,
-  { tax: taxRegime = { regime: 'ryczalt', rate: 0.12 }, prices = VENUE_PRICES, weights = DEFAULT_WEIGHTS, startYears = DEFAULT_YEARS } = {},
+  { tax: taxRegime = { regime: 'ryczalt', rate: 0.12 }, prices = VENUE_PRICES, weights = DEFAULT_WEIGHTS, startYears = DEFAULT_YEARS, start = START_AMOUNT, yearly = YEARLY_AMOUNT } = {},
 ) {
   const years = Math.min(MAX_YEARS, Math.max(1, Math.round(startYears)))
   const startCiPos = MAX_YEARS - years
@@ -78,6 +93,15 @@ export function simulateStructure(
   let lastCi = 0
   let ikzeYear = 0 // взнос в IKZE за последний январь (для отчёта)
   let edoOverflow = 0 // сколько EDO не влезло в лимит IKZE и куплено на обычный счёт
+  let ikeOverflow = 0 // сколько не влезло в лимит IKE и ушло на обычные счета
+  const overflowLeg = () => {
+    let l = legs.find((x) => x.belka)
+    if (!l) {
+      l = { ...brokerLeg(), units: Object.fromEntries(MARKET_KEYS.map((k) => [k, 0])), basis: Object.fromEntries(MARKET_KEYS.map((k) => [k, 0])), contributed: 0 }
+      legs.push(l)
+    }
+    return l
+  }
 
   // Каждый транш EDO помнит, на каком счёте лежит: 'ike' | 'ikze' | 'oki' | 'taxable'
   const edoAt = (i, wrap) => tranches.reduce((s, t) => s + (!wrap || t.wrap === wrap ? t.values[i] : 0), 0)
@@ -110,7 +134,7 @@ export function simulateStructure(
 
   for (let i = offset; i < N; i++) {
     edoValue[i] = edoAt(i)
-    const c = CONTRIBUTION_IDX.includes(i) ? (i === offset ? START_AMOUNT : YEARLY_AMOUNT) : 0
+    const c = CONTRIBUTION_IDX.includes(i) ? (i === offset ? start : yearly) : 0
     if (c > 0) {
       let cash = c
       if (i > offset) cash -= periodCosts(lastCi, i)
@@ -119,23 +143,39 @@ export function simulateStructure(
       pendingRefund = 0
       let ikzeIn = 0
 
-      // EDO
+      // EDO: [счёт, сумма]
       const edoAmt = cash * W.edo
+      const edoPlan = []
       if (struct.edo === 'ikze') {
         const inIkze = Math.min(edoAmt, cap)
-        buyEdo(i, inIkze, 'ikze')
-        buyEdo(i, edoAmt - inIkze, 'taxable')
+        edoPlan.push(['ikze', inIkze], ['taxable', edoAmt - inIkze])
         edoOverflow += edoAmt - inIkze
         ikzeIn += inIkze
       } else {
-        buyEdo(i, edoAmt, struct.edo)
+        edoPlan.push([struct.edo, edoAmt])
       }
 
       // ETF и золото: заполняем подсчёта по очереди (сначала IKZE до лимита)
       let marketLeft = cash * MARKET_W
-      for (const leg of MARKET_W > 0 ? legs : []) {
+      const marketPlan = []
+      for (const leg of MARKET_W > 0 ? [...legs] : []) {
         const legAmt = leg.cap ? Math.min(marketLeft, leg.cap) : marketLeft
         marketLeft -= legAmt
+        marketPlan.push([leg, legAmt])
+      }
+
+      // Лимит IKE: EDO и ETF в одном IKE делят его пропорционально, излишек — на обычные счета
+      const ikeWant = edoPlan.reduce((a, [w, x]) => a + (w === 'ike' ? x : 0), 0) + marketPlan.reduce((a, [l, x]) => a + (l.ike ? x : 0), 0)
+      if (ikeWant > LIMITS_2027.ike) {
+        const keep = LIMITS_2027.ike / ikeWant
+        ikeOverflow += ikeWant - LIMITS_2027.ike
+        for (const e of [...edoPlan]) if (e[0] === 'ike') { edoPlan.push(['taxable', e[1] * (1 - keep)]); e[1] *= keep }
+        for (const e of [...marketPlan]) if (e[0].ike) { marketPlan.push([overflowLeg(), e[1] * (1 - keep)]); e[1] *= keep }
+      }
+
+      for (const [w, x] of edoPlan) buyEdo(i, x, w)
+      for (const [leg, legAmt] of marketPlan) {
+        if (legAmt <= 0) continue
         leg.contributed += legAmt
         if (leg.ikze) ikzeIn += legAmt
         for (const k of MARKET_KEYS) {
@@ -160,10 +200,69 @@ export function simulateStructure(
       edoValue[i] + legs.reduce((s, l) => s + MARKET_KEYS.reduce((a, k) => a + l.units[k] * prices[l.venue][k][i], 0), 0)
   }
 
+  /*
+   * Что лежит на каждом счёте в месяце i (до продажи и налогов при выводе) — для пенсионного блока.
+   * mix — доли активов внутри счёта, fee — ежегодные сборы, sellCost — комиссия и обмен валюты при продаже ETF.
+   */
+  function potsAt(i, extraCash) {
+    const pots = []
+    const zero = () => Object.fromEntries(['edo', ...MARKET_KEYS].map((k) => [k, 0]))
+    const add = (id, type, venue, fee, sellCost) => {
+      let p = pots.find((x) => x.id === id)
+      if (!p) pots.push((p = { id, label: POT_LABELS[id], type, venue, value: 0, basis: 0, mix: zero(), fee, sellCost }))
+      return p
+    }
+    const NO_FEE = { fixed: 0, edoPct: 0, oki: 0 }
+    const pkoPot = () => add('pko-ike', 'ike', 'gpw', { fixed: TARIFF.superIke.fixedYear, edoPct: TARIFF.superIke.edoPctYear, oki: 0 }, TARIFF.superIke.commission)
+    for (const t of tranches) {
+      const v = t.values[i]
+      if (v <= 0) continue
+      const p =
+        t.wrap === 'ike'
+          ? pkoPot()
+          : t.wrap === 'ikze'
+            ? add('edo-ikze', 'ikze', 'foreign', { ...NO_FEE, fixed: TARIFF.ikzeObligacje.fixedYear }, 0)
+            : t.wrap === 'oki'
+              ? add('edo-oki', 'oki', 'foreign', { ...NO_FEE, oki: TARIFF.oki.rate }, 0)
+              : add('edo-taxable', 'taxable', 'foreign', NO_FEE, 0)
+      p.value += v
+      p.basis += t.nominal[i]
+      p.mix.edo += v
+    }
+    for (const leg of legs) {
+      const vals = MARKET_KEYS.map((k) => leg.units[k] * prices[leg.venue][k][i])
+      const total = vals.reduce((a, b) => a + b, 0)
+      if (total <= 0) continue
+      const sell = (leg.costs.commission || 0) + (leg.costs.fx || 0)
+      const p =
+        leg.id === 'pko'
+          ? pkoPot()
+          : add(leg.id, leg.ikze ? 'ikze' : leg.belka ? 'taxable' : 'ike', leg.venue, NO_FEE, sell)
+      MARKET_KEYS.forEach((k, j) => (p.mix[k] += vals[j]))
+      p.value += total
+      p.basis += MARKET_KEYS.reduce((a, k) => a + leg.basis[k], 0)
+    }
+    // Возврат PIT за последний взнос минус сборы за неполный год — деньги на обычном счёте
+    if (extraCash > 0) {
+      const p = add('cash', 'taxable', 'foreign', NO_FEE, 0)
+      p.value += extraCash
+      p.basis += extraCash
+      p.mix.edo += extraCash
+    } else if (extraCash < 0 && pots.length) {
+      const big = pots.reduce((a, b) => (b.value > a.value ? b : a))
+      const k = (big.value + extraCash) / big.value
+      big.value *= k
+      for (const key in big.mix) big.mix[key] *= k
+    }
+    for (const p of pots) for (const key in p.mix) p.mix[key] = p.value > 0 ? p.mix[key] / p.value : 0
+    return pots
+  }
+
   // --- вывод денег в последнем месяце ---
   let cash = -periodCosts(lastCi, LAST) // сборы за неполный год
   cash += pendingRefund // возврат PIT за последний взнос
   refunds += pendingRefund
+  const pots = potsAt(LAST, cash)
 
   // EDO
   for (const t of tranches) {
@@ -227,11 +326,13 @@ export function simulateStructure(
     legs: legsOut,
     ikzeYear,
     edoOverflow,
+    ikeOverflow,
+    pots,
     cost,
     costsTotal,
     tax,
     taxTotal,
     refunds,
-    contributed: START_AMOUNT + (years - 1) * YEARLY_AMOUNT,
+    contributed: start + (years - 1) * yearly,
   }
 }
