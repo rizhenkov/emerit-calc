@@ -1,4 +1,5 @@
 import { MARKET } from '../data/market.js'
+import { MARKET_EXTRA } from '../data/market-extra.js'
 import { edoRate, edoEarlyFee, cpiNov, EDO_SERIES } from '../data/edo.js'
 
 export const START_AMOUNT = 25000
@@ -9,7 +10,13 @@ export const ASSETS = [
   { key: 'world', name: 'MSCI World', full: 'iShares Core MSCI World (IWDA), EUR → PLN', weight: 0.25, color: 'var(--series-2)' },
   { key: 'sp500', name: 'S&P 500', full: 'iShares Core S&P 500 (CSPX), USD → PLN', weight: 0.25, color: 'var(--series-3)' },
   { key: 'gold', name: 'Золото', full: 'Золото в PLN (COMEX × USD/PLN)', weight: 0.1, color: 'var(--series-4)' },
+  { key: 'europe', name: 'MSCI Europe', full: 'iShares Core MSCI Europe (IMAE), EUR → PLN', weight: 0, color: 'var(--series-5)' },
+  { key: 'poland', name: 'Польша WIG20', full: 'Beta ETF WIG20TR (до 2019 — MSCI Poland), PLN', weight: 0, color: 'var(--series-6)' },
 ]
+
+if (MARKET_EXTRA.months.length !== MARKET.months.length || MARKET_EXTRA.months.some((m, i) => m !== MARKET.months[i])) {
+  throw new Error('market-extra.js и market.js не совпадают по месяцам')
+}
 
 const M = MARKET.months
 const N = M.length
@@ -21,13 +28,19 @@ export const PRICES_PLN = {
   world: MARKET.msciWorldEur.map((p, i) => p * MARKET.eurPln[i]),
   sp500: MARKET.sp500Usd.map((p, i) => p * MARKET.usdPln[i]),
   gold: MARKET.goldUsd.map((p, i) => p * MARKET.usdPln[i]),
+  europe: MARKET_EXTRA.msciEuropeEur.map((p, i) => p * MARKET.eurPln[i]),
+  poland: MARKET_EXTRA.polandPln,
 }
 // Цены в «родной» валюте — чтобы показать валютный эффект
 export const PRICES_LOCAL = {
   world: MARKET.msciWorldEur,
   sp500: MARKET.sp500Usd,
   gold: MARKET.goldUsd,
+  europe: MARKET_EXTRA.msciEuropeEur,
+  poland: MARKET_EXTRA.polandPln,
 }
+// Валюта котировки базового ряда (для подписи «в EUR / в USD»); PLN — валютного эффекта нет
+export const LOCAL_CURRENCY = { world: 'EUR', sp500: 'USD', gold: 'USD', europe: 'EUR', poland: 'PLN' }
 
 // Взнос делается по закрытию декабря → это «январская» покупка следующего года.
 export const CONTRIBUTION_IDX = M.map((m, i) => (monthOf(i) === 12 ? i : -1)).filter((i) => i >= 0)
@@ -79,7 +92,7 @@ export const MODES = [
   {
     key: 'none',
     label: 'На входе',
-    short: 'Взнос делится 40/25/25/10',
+    short: 'Взнос делится по целевым долям',
     text: 'Каждый взнос делится строго по целевым весам, ничего не продаётся. Доли со временем «уплывают» в сторону того, что росло быстрее.',
   },
   {
@@ -91,14 +104,27 @@ export const MODES = [
   {
     key: 'full',
     label: 'Полная',
-    short: 'Раз в год точно к 40/25/25/10',
-    text: 'Каждый январь портфель возвращается точно к 40/25/25/10: лишнее продаётся, недостающее докупается. EDO выкупаются досрочно с комиссией (2–3 zł с облигации), продаются серии с самой низкой маржой.',
+    short: 'Раз в год точно к целевым долям',
+    text: 'Каждый январь портфель возвращается точно к целевым долям: лишнее продаётся, недостающее докупается. EDO выкупаются досрочно с комиссией (2–3 zł с облигации), продаются серии с самой низкой маржой.',
   },
 ]
 
-const DEFAULT_WEIGHTS = { edo: 0.4, world: 0.25, sp500: 0.25, gold: 0.1 }
-const MARKET_KEYS = ['world', 'sp500', 'gold']
-const KEYS = ['edo', ...MARKET_KEYS]
+export const DEFAULT_WEIGHTS = { edo: 0.4, world: 0.25, sp500: 0.25, gold: 0.1, europe: 0, poland: 0 }
+/** «40/25/25/10» — доли EDO / MSCI World / S&P 500 / золото; Европа и Польша дописываются, только если есть */
+export const weightsLabel = (w) => {
+  const p = (k) => Math.round((w[k] || 0) * 100)
+  const base = ['edo', 'world', 'sp500', 'gold'].map(p).join('/')
+  const extra = [
+    ['europe', 'Европа'],
+    ['poland', 'Польша'],
+  ]
+    .filter(([k]) => p(k) > 0)
+    .map(([k, n]) => ` + ${n} ${p(k)}`)
+    .join('')
+  return base + extra
+}
+export const MARKET_KEYS = ['world', 'sp500', 'gold', 'europe', 'poland']
+export const KEYS = ['edo', ...MARKET_KEYS]
 
 /**
  * Симуляция портфеля.
@@ -106,12 +132,12 @@ const KEYS = ['edo', ...MARKET_KEYS]
  * Ребалансировка делается раз в год, в момент январского взноса.
  */
 export function simulate(weights = DEFAULT_WEIGHTS, mode = 'none') {
-  const w = { edo: 0, world: 0, sp500: 0, gold: 0, ...weights }
-  const values = { edo: [], world: [], sp500: [], gold: [] }
-  const flows = { edo: new Array(N).fill(0), world: new Array(N).fill(0), sp500: new Array(N).fill(0), gold: new Array(N).fill(0) }
+  const w = { ...Object.fromEntries(KEYS.map((k) => [k, 0])), ...weights }
+  const values = Object.fromEntries(KEYS.map((k) => [k, []]))
+  const flows = Object.fromEntries(KEYS.map((k) => [k, new Array(N).fill(0)]))
   const fees = new Array(N).fill(0)
   const sold = new Array(N).fill(0)
-  const units = { world: 0, sp500: 0, gold: 0 }
+  const units = Object.fromEntries(MARKET_KEYS.map((k) => [k, 0]))
   const tranches = [] // { buyIdx, amount, unit (траш на 1 zł), scale }
   const contributed = []
   let cum = 0
@@ -146,8 +172,8 @@ export function simulate(weights = DEFAULT_WEIGHTS, mode = 'none') {
       cum += c
       const V = Object.fromEntries(KEYS.map((k) => [k, valueAt(k, i)]))
       const total = KEYS.reduce((s, k) => s + V[k], 0) + c
-      const buy = { edo: 0, world: 0, sp500: 0, gold: 0 }
-      const sell = { edo: 0, world: 0, sp500: 0, gold: 0 }
+      const buy = Object.fromEntries(KEYS.map((k) => [k, 0]))
+      const sell = Object.fromEntries(KEYS.map((k) => [k, 0]))
       let fee = 0
 
       if (mode === 'none' || total === c) {
@@ -181,16 +207,19 @@ export function simulate(weights = DEFAULT_WEIGHTS, mode = 'none') {
   // Доходность, взвешенная по времени (TWR) — без влияния взносов и перекладываний.
   // values[i] уже содержит сделки месяца i, поэтому вычитаем потоки перед делением; комиссия — это убыток.
   const twr = [1]
-  const sleeveTwr = { edo: [1], world: [1], sp500: [1], gold: [1] }
+  // Для рыночной части, которой (пока) нет в портфеле, берём доходность самой цены — чтобы актив можно было сравнивать
+  const sleeveTwr = Object.fromEntries(KEYS.map((k) => [k, [1]]))
   for (let i = 1; i < N; i++) {
     twr.push(twr[i - 1] * ((total[i] - contributionAt(i)) / total[i - 1]))
     for (const k of KEYS) {
       const prev = values[k][i - 1]
-      sleeveTwr[k].push(prev > 0 ? sleeveTwr[k][i - 1] * ((values[k][i] - flows[k][i]) / prev) : sleeveTwr[k][i - 1])
+      const r = prev > 0 ? (values[k][i] - flows[k][i]) / prev : k === 'edo' ? 1 : PRICES_PLN[k][i] / PRICES_PLN[k][i - 1]
+      sleeveTwr[k].push(sleeveTwr[k][i - 1] * r)
     }
   }
   return {
     mode,
+    weights: w,
     months: M,
     values,
     total,

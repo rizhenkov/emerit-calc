@@ -5,7 +5,7 @@ import { simulateStructure } from '../model/accounts.js'
 import { VENUE_PRICES_BASE, VENUE_PRICES_NO_HEDGE } from '../model/instruments.js'
 import { pln, pct, kpln } from '../format.js'
 
-const props = defineProps({ ideal: Number })
+const props = defineProps({ ideal: Number, weights: Object })
 
 // Настройки налога: считать ли IKZE и от какой формы налогообложения считается вычет
 const STORAGE_KEY = 'portfel.tax'
@@ -44,7 +44,7 @@ const regimeNote = computed(() => {
 })
 
 const results = computed(() => {
-  const rows = STRUCTURES.filter((s) => opts.ikze || !s.ikze).map((s) => ({ ...s, r: simulateStructure(s, { tax: tax.value }) }))
+  const rows = STRUCTURES.filter((s) => opts.ikze || !s.ikze).map((s) => ({ ...s, r: simulateStructure(s, { tax: tax.value, weights: props.weights }) }))
   const base = rows.find((x) => x.key === 'superike').r.net
   return rows.map((x) => ({ ...x, vsSuper: x.r.net - base, vsIdeal: x.r.net - props.ideal }))
 })
@@ -59,10 +59,15 @@ const barW = (v) => ((v - axisMin.value) / (maxNet.value - axisMin.value)) * 100
 
 // Во что обходятся ETF на GPW в Super IKE: TER выше, плюс хедж (от IKZE не зависит — считаем один раз)
 const SUPER = STRUCTURES.find((s) => s.key === 'superike')
-const superBase = simulateStructure(SUPER, { prices: VENUE_PRICES_BASE }).net
-const superNoHedge = simulateStructure(SUPER, { prices: VENUE_PRICES_NO_HEDGE }).net
-const superActual = simulateStructure(SUPER).net
-const gpwEffect = { ter: superNoHedge - superBase, hedge: superActual - superNoHedge }
+const gpwEffect = computed(() => {
+  const w = props.weights
+  const base = simulateStructure(SUPER, { prices: VENUE_PRICES_BASE, weights: w }).net
+  const noHedge = simulateStructure(SUPER, { prices: VENUE_PRICES_NO_HEDGE, weights: w }).net
+  const actual = simulateStructure(SUPER, { weights: w }).net
+  return { ter: noHedge - base, hedge: actual - noHedge }
+})
+const edoPct = computed(() => Math.round(props.weights.edo * 100))
+const marketPct = computed(() => 100 - edoPct.value)
 const signed = (v) => (v > 0 ? '+' : '') + kpln(v)
 
 // IKZE «на пальцах»: 100 zł до налога, актив вырос в GROWTH раз
@@ -208,7 +213,7 @@ const rateBtn = (r) => String(+(r * 100).toFixed(1)).replace('.', ',') + '%'
         против Super IKE. Сам по себе обмен «{{ rateLabel }} налога сейчас на 10% при выводе» даёт
         {{ pct(example.edge, true) }} от суммы в IKZE (пример ниже).
         <template v-if="rateEff > 0 && by['alior-ikze'].vsSuper > 0">
-          Остальное — потому что сэкономленный налог вкладывается во весь портфель, где 60% ETF, а 10% при выводе
+          Остальное — потому что сэкономленный налог вкладывается во весь портфель, где {{ marketPct }}% — ETF и золото, а 10% при выводе
           платятся только с EDO: налог отложен на медленный актив, а сэкономленное работает в быстром. Это сработало,
           потому что акции за 15 лет обогнали EDO; если не обгонят — останется только {{ pct(example.edge, true) }}.
         </template>
@@ -273,7 +278,14 @@ const rateBtn = (r) => String(+(r * 100).toFixed(1)).replace('.', ',') + '%'
       OKI хорош как «подушка»: 20–25 тыс. в EDO, доступные в любой момент.
     </p>
     <p class="muted">
-      Расчёт сделан для режима «На входе» (40/60 каждого взноса). При двух счетах полная ребалансировка между
+      Расчёт сделан для режима «На входе»: каждый взнос делится {{ edoPct }}/{{ marketPct }} между EDO и ETF.
+      <template v-if="weights.europe > 0">
+        MSCI Europe на GPW нет: в Super IKE эта доля считается как PZU ETF MSCI World.
+      </template>
+      <template v-if="by['alior-ikze'] && by['alior-ikze'].r.edoOverflow > 0.5">
+        При такой доле EDO не помещается в лимит IKZE: {{ kpln(by['alior-ikze'].r.edoOverflow) }} zł EDO за 15 лет
+        куплено на обычный счёт с налогом Белки.
+      </template> При двух счетах полная ребалансировка между
       EDO и ETF невозможна — только через распределение взносов, а взнос в IKZE ограничен лимитом. В Super IKE
       ребалансировать можно внутри одного счёта.
     </p>
@@ -313,9 +325,9 @@ const rateBtn = (r) => String(+(r * 100).toFixed(1)).replace('.', ',') + '%'
     <p>
       <b>Допущения.</b> Тарифы и законы 2026–2027 применены ко всем 15 годам, как будто действовали всегда. Лимиты
       IKZE в прошлые годы были ниже — здесь используется лимит 2027 (на ryczałcie — для JDG). Сборы и налоги за год
-      списываются из следующего взноса, вычет IKZE вкладывается со следующим взносом по тем же 40/60. Alior: акция
+      списываются из следующего взноса, вычет IKZE вкладывается со следующим взносом по тем же долям. Alior: акция
       0 zł — только на первый взнос, дальше 0,29% (мин. ≈21 zł за сделку) и курсовая маржа около 0,2% при покупке и
-      продаже. Зарубежные ETF — IWDA, CSPX и iShares Physical Gold (TER 0,12%). ETF на GPW, которых 15 лет назад ещё не
+      продаже. Зарубежные ETF — IWDA, CSPX, iShares Physical Gold (TER 0,12%) и iShares Core MSCI Europe (0,12%); польские акции — Beta ETF WIG20TR на GPW, без обмена валюты. ETF на GPW, которых 15 лет назад ещё не
       было, смоделированы: PLN-хедж = доходность индекса в долларах плюс разница ставок 3M PLN − USD (FRED/OECD),
       минус TER (PZU MSCI World 0,6%, PZU Gold 0,4%). Спреды бирж и ошибка следования фондов не учтены. Налог OKI —
       0,85% все годы (с 2028 он будет равен 19% ставки NBP, т.е. при низких ставках меньше).

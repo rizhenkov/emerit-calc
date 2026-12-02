@@ -7,10 +7,12 @@ import { pct, pln, monthLabel } from '../format.js'
 
 const props = defineProps({ sim: Object, modeInfo: Object })
 const t = useTheme()
+// Показываем только то, что есть в портфеле (доля > 0 или что-то куплено раньше)
+const shown = computed(() => ASSETS.filter((a) => props.sim.weights[a.key] > 0 || props.sim.values[a.key].some((v) => v > 0)))
 const last = computed(() => props.sim.total.length - 1)
 
 const current = computed(() =>
-  ASSETS.map((a) => ({ ...a, value: props.sim.values[a.key][last.value], share: props.sim.values[a.key][last.value] / props.sim.total[last.value] })),
+  shown.value.map((a) => ({ ...a, value: props.sim.values[a.key][last.value], share: props.sim.values[a.key][last.value] / props.sim.total[last.value] })),
 )
 
 const option = computed(() => {
@@ -31,7 +33,7 @@ const option = computed(() => {
     },
     xAxis: timeAxis(t, s.months),
     yAxis: { ...valueAxis(t, (v) => Math.round(v * 100) + '%'), max: 1 },
-    series: ASSETS.map((a) => ({
+    series: shown.value.map((a) => ({
       name: a.name,
       type: 'line',
       stack: 'w',
@@ -52,11 +54,11 @@ const option = computed(() => {
       <div v-for="a in current" :key="a.key" class="w-row">
         <div class="w-top">
           <span><i class="swatch" :style="{ background: a.color }" />{{ a.name }}</span>
-          <span class="num"><b>{{ pct(a.share) }}</b> <span class="muted small">цель {{ Math.round(a.weight * 100) }}%</span></span>
+          <span class="num"><b>{{ pct(a.share) }}</b> <span class="muted small">цель {{ Math.round(sim.weights[a.key] * 100) }}%</span></span>
         </div>
         <div class="w-track">
           <div class="w-fill" :style="{ width: a.share * 100 + '%', background: a.color }" />
-          <div class="w-target" :style="{ left: a.weight * 100 + '%' }" title="Целевой вес" />
+          <div class="w-target" :style="{ left: sim.weights[a.key] * 100 + '%' }" title="Целевой вес" />
         </div>
         <div class="small muted num">{{ pln(a.value) }}</div>
       </div>
@@ -69,7 +71,7 @@ const option = computed(() => {
       <div class="chart-title">
         <h3>Как дрейфовали доли</h3>
         <div class="legend">
-          <span v-for="a in ASSETS" :key="a.key"><i class="swatch" :style="{ background: a.color }" />{{ a.name }}</span>
+          <span v-for="a in shown" :key="a.key"><i class="swatch" :style="{ background: a.color }" />{{ a.name }}</span>
         </div>
       </div>
       <EChart :option="option" :height="300" label="Доли активов в портфеле во времени" />

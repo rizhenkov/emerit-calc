@@ -7,11 +7,13 @@ import { pln, kpln, monthLabel } from '../format.js'
 
 const props = defineProps({ sim: Object, inflContrib: Array })
 const t = useTheme()
+// Показываем только то, что есть в портфеле (доля > 0 или что-то куплено раньше)
+const shown = computed(() => ASSETS.filter((a) => props.sim.weights[a.key] > 0 || props.sim.values[a.key].some((v) => v > 0)))
 
 const option = computed(() => {
   void t.version
   const s = props.sim
-  const series = ASSETS.map((a) => ({
+  const series = shown.value.map((a) => ({
     name: a.name,
     type: 'line',
     stack: 'v',
@@ -70,7 +72,7 @@ const option = computed(() => {
     <div class="chart-title">
       <h3>Стоимость портфеля, PLN</h3>
       <div class="legend">
-        <span v-for="a in ASSETS" :key="a.key"><i class="swatch" :style="{ background: a.color }" />{{ a.name }}</span>
+        <span v-for="a in shown" :key="a.key"><i class="swatch" :style="{ background: a.color }" />{{ a.name }}</span>
         <span><i class="line-key" style="border-color: var(--series-ink)" />Внесено</span>
         <span><i class="line-key dashed" style="border-color: var(--series-ink)" />Внесено + инфляция PL</span>
       </div>

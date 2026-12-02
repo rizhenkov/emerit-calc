@@ -10,6 +10,8 @@ const mode = defineModel({ type: String, required: true })
 const t = useTheme()
 
 const LINE = { none: 'dotted', contrib: 'dashed', full: 'solid' }
+const target = computed(() => props.sims.none.weights.edo)
+const pct0 = (v) => Math.round(v * 100) + '%'
 
 const rows = computed(() =>
   MODES.map((m) => {
@@ -62,13 +64,13 @@ const option = computed(() => {
         }
       }),
       {
-        name: 'Цель 40%',
+        name: 'Цель ' + pct0(target.value),
         type: 'line',
         symbol: 'none',
         silent: true,
         tooltip: { show: false },
         lineStyle: { color: t['text-2'], width: 1, type: [2, 4] },
-        data: months.map(() => 0.4),
+        data: months.map(() => target.value),
       },
     ],
   }
@@ -81,8 +83,24 @@ const cost = computed(() => byKey.value.none.final - byKey.value.full.final)
   <div class="card">
     <div class="chart-title">
       <h3>Три способа держать баланс</h3>
-      <span class="small muted">нажмите на строку, чтобы переключить весь отчёт</span>
+      <div class="seg" role="radiogroup" aria-label="Режим ребалансировки для всего отчёта">
+        <button
+          v-for="m in MODES"
+          :key="m.key"
+          type="button"
+          role="radio"
+          :aria-checked="mode === m.key"
+          :class="{ active: mode === m.key }"
+          @click="mode = m.key"
+        >
+          {{ m.label }}
+        </button>
+      </div>
     </div>
+    <p class="small muted" style="margin: -4px 0 10px">
+      Выбранный режим пересчитывает весь отчёт. Можно и нажать на строку таблицы.
+    </p>
+    
     <div class="table-scroll">
       <table class="modes">
         <thead>
@@ -130,7 +148,7 @@ const cost = computed(() => byKey.value.none.final - byKey.value.full.final)
           <span v-for="m in MODES" :key="m.key">
             <i class="line-key" :class="{ dashed: LINE[m.key] === 'dashed' }" :style="{ borderColor: 'var(--series-1)', borderTopStyle: LINE[m.key] }" />{{ m.label }}
           </span>
-          <span><i class="line-key dashed" style="border-color: var(--text-2)" />цель 40%</span>
+          <span><i class="line-key dashed" style="border-color: var(--text-2)" />цель {{ pct0(target) }}</span>
         </div>
       </div>
       <EChart :option="option" :height="260" label="Доля EDO в портфеле при трёх режимах ребалансировки" />
@@ -159,6 +177,33 @@ const cost = computed(() => byKey.value.none.final - byKey.value.full.final)
 </template>
 
 <style scoped>
+.seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.seg button {
+  border: 0;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 13px;
+  padding: 4px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.seg button.active {
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+.seg button:focus-visible {
+  outline: 2px solid var(--series-1);
+}
 .modes tbody tr {
   cursor: pointer;
 }

@@ -22,7 +22,8 @@ const USD = {
  *    (так работает валютный форвард), минус разница TER. Курс злотого на результат не влияет.
  * TER базовых рядов уже сидит в их ценах (IWDA 0,20%, CSPX 0,07%); у золота базовый ряд — спот, TER 0.
  */
-function linePrices(key, line) {
+function linePrices(assetKey, line) {
+  const key = line.base || assetKey // актив-заменитель, если нужного ETF на площадке нет
   const drag = (line.ter - line.baseTer) / 100 / 12
   if (!line.hedged) {
     const base = PRICES_PLN[key]

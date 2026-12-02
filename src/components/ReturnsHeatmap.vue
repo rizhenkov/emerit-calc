@@ -7,7 +7,12 @@ const props = defineProps({ sim: Object })
 
 const rows = computed(() => {
   const r = [{ key: 'portfolio', name: 'Портфель', color: 'var(--series-ink)', data: calendarReturns(props.sim.twr) }]
-  for (const a of ASSETS) r.push({ key: a.key, name: a.name, color: a.color, data: calendarReturns(props.sim.sleeveTwr[a.key]) })
+  for (const a of ASSETS) {
+    // Части, которых нет в портфеле, показываем по цене — для сравнения
+    if (a.key === 'edo' && !(props.sim.weights.edo > 0)) continue
+    const outside = !(props.sim.weights[a.key] > 0)
+    r.push({ key: a.key, name: a.name + (outside ? ' (вне портфеля)' : ''), color: a.color, data: calendarReturns(props.sim.sleeveTwr[a.key]) })
+  }
   return r
 })
 const years = computed(() => rows.value[0].data)

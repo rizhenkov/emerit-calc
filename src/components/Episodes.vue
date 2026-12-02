@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { EPISODES } from '../data/content.js'
-import { ASSETS, PRICES_PLN, PRICES_LOCAL, idxOf, periodReturn } from '../model/portfolio.js'
+import { ASSETS, PRICES_PLN, PRICES_LOCAL, LOCAL_CURRENCY, idxOf, periodReturn } from '../model/portfolio.js'
 import { MARKET } from '../data/market.js'
 import { pct, monthLabel } from '../format.js'
 
@@ -17,8 +17,9 @@ const cards = computed(() =>
         name: x.name,
         color: x.color,
         r: x.key === 'edo' ? periodReturn(props.sim.sleeveTwr.edo, a, b) : periodReturn(PRICES_PLN[x.key], a, b),
-        local: x.key === 'edo' ? null : periodReturn(PRICES_LOCAL[x.key], a, b),
-        cur: x.key === 'world' ? 'EUR' : 'USD',
+        local: x.key === 'edo' || LOCAL_CURRENCY[x.key] === 'PLN' ? null : periodReturn(PRICES_LOCAL[x.key], a, b),
+        cur: LOCAL_CURRENCY[x.key],
+        outside: x.key !== 'edo' && !(props.sim.weights[x.key] > 0),
       })),
       { key: 'portfolio', name: 'Портфель', color: 'var(--series-ink)', r: periodReturn(props.sim.twr, a, b), bold: true },
     ]
@@ -38,7 +39,7 @@ const cards = computed(() =>
       <p class="small">{{ c.story }}</p>
       <div class="bars" role="table" :aria-label="'Изменение активов в PLN: ' + c.title">
         <div v-for="r in c.rows" :key="r.key" class="bar-row" role="row" :class="{ bold: r.bold }">
-          <span class="lbl" role="cell"><i class="swatch" :style="{ background: r.color }" />{{ r.name }}</span>
+          <span class="lbl" role="cell"><i class="swatch" :style="{ background: r.color }" />{{ r.name }}<span v-if="r.outside" class="muted"> · вне портфеля</span></span>
           <span class="track" role="cell">
             <span class="zero" />
             <span

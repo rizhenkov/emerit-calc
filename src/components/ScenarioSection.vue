@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import EChart from './EChart.vue'
 import { useTheme, baseChart, timeAxis, valueAxis } from '../composables/theme.js'
-import { simulate, portfolioXirr, maxDrawdown, annualVolatility } from '../model/portfolio.js'
+import { simulate, portfolioXirr, maxDrawdown, annualVolatility, weightsLabel } from '../model/portfolio.js'
 import { pln, kpln, pct, monthLabel } from '../format.js'
 
 const props = defineProps({ sim: Object })
@@ -14,10 +14,12 @@ const SINGLE = [
   { key: 'world', name: '100% MSCI World', token: 'series-2', sim: simulate({ world: 1 }) },
   { key: 'sp500', name: '100% S&P 500', token: 'series-3', sim: simulate({ sp500: 1 }) },
   { key: 'gold', name: '100% золото', token: 'series-4', sim: simulate({ gold: 1 }) },
+  { key: 'europe', name: '100% MSCI Europe', token: 'series-5', sim: simulate({ europe: 1 }) },
+  { key: 'poland', name: '100% Польша WIG20', token: 'series-6', sim: simulate({ poland: 1 }) },
 ]
 
 const scenarios = computed(() => {
-  const defs = [{ key: 'portfolio', name: 'Наш портфель 40/25/25/10', token: 'series-ink', sim: props.sim, width: 3 }, ...SINGLE]
+  const defs = [{ key: 'portfolio', name: 'Наш портфель ' + weightsLabel(props.sim.weights), token: 'series-ink', sim: props.sim, width: 3 }, ...SINGLE]
   return defs.map((d) => {
     const mdd = maxDrawdown(d.sim.twr)
     const last = d.sim.total.length - 1
@@ -62,7 +64,7 @@ const option = computed(() => {
       z: s.key === 'portfolio' ? 10 : 2,
       lineStyle: { color: t[s.token], width: s.width || 1.75 },
       itemStyle: { color: t[s.token] },
-      endLabel: { show: true, color: t.text, formatter: () => s.name.replace('Наш портфель 40/25/25/10', 'Портфель'), fontSize: 11 },
+      endLabel: { show: true, color: t.text, formatter: () => (s.key === 'portfolio' ? 'Портфель' : s.name), fontSize: 11 },
       labelLayout: { moveOverlap: 'shiftY' },
       data: s.sim.total.map((v) => Math.round(v)),
     })),

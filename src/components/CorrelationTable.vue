@@ -4,12 +4,12 @@ import { ASSETS, correlation } from '../model/portfolio.js'
 
 const props = defineProps({ sim: Object })
 
-const series = computed(() => ({
-  edo: props.sim.sleeveTwr.edo,
-  world: props.sim.sleeveTwr.world,
-  sp500: props.sim.sleeveTwr.sp500,
-  gold: props.sim.sleeveTwr.gold,
-}))
+const series = computed(() => props.sim.sleeveTwr)
+// Если части нет в портфеле (например, EDO = 0%), корреляция не определена
+const corr = (a, b) => {
+  const c = correlation(series.value[a], series.value[b])
+  return Number.isFinite(c) ? c : null
+}
 
 function style(c) {
   const k = Math.min(Math.abs(c), 1)
@@ -34,8 +34,8 @@ const fmt = (c) => c.toFixed(2).replace('.', ',')
         <tbody>
           <tr v-for="a in ASSETS" :key="a.key">
             <td><i class="swatch" :style="{ background: a.color }" />{{ a.name }}</td>
-            <td v-for="b in ASSETS" :key="b.key" :style="style(correlation(series[a.key], series[b.key]))">
-              {{ fmt(correlation(series[a.key], series[b.key])) }}
+            <td v-for="b in ASSETS" :key="b.key" :style="corr(a.key, b.key) === null ? {} : style(corr(a.key, b.key))">
+              {{ corr(a.key, b.key) === null ? '—' : fmt(corr(a.key, b.key)) }}
             </td>
           </tr>
         </tbody>

@@ -13,6 +13,8 @@
   --series-2: #f47230; /* MSCI World */
   --series-3: #00b894; /* S&P 500 */
   --series-4: #f2a600; /* золото */
+  --series-5: #ee7fac; /* MSCI Europe */
+  --series-6: #008a17; /* Польша */
   --series-ink: #191919; /* портфель целиком */
   --neutral-line: #8a8a8a;
 
@@ -45,6 +47,8 @@
     --series-2: #e76624;
     --series-3: #00a888;
     --series-4: #d28e05;
+    --series-5: #e24d8b;
+    --series-6: #0aac23;
     --series-ink: #efefef;
     --neutral-line: #8a8a8a;
     --div-pos: #338ced;
@@ -68,6 +72,8 @@
   --series-2: #e76624;
   --series-3: #00a888;
   --series-4: #d28e05;
+  --series-5: #e24d8b;
+  --series-6: #0aac23;
   --series-ink: #efefef;
   --div-pos: #338ced;
   --div-neg: #eb6263;

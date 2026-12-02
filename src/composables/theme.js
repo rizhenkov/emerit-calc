@@ -3,7 +3,7 @@ import { reactive, onMounted, onBeforeUnmount } from 'vue'
 // ECharts не понимает CSS var(), поэтому читаем токены и пересчитываем при смене темы.
 const NAMES = [
   'surface', 'text', 'text-2', 'grid', 'axis',
-  'series-1', 'series-2', 'series-3', 'series-4', 'series-ink', 'neutral-line',
+  'series-1', 'series-2', 'series-3', 'series-4', 'series-5', 'series-6', 'series-ink', 'neutral-line',
   'div-pos', 'div-neg', 'div-mid', 'good', 'bad',
 ]
 
@@ -34,7 +34,15 @@ export function useTheme() {
 }
 
 // Цвет актива по ключу
-export const assetToken = { edo: 'series-1', world: 'series-2', sp500: 'series-3', gold: 'series-4', portfolio: 'series-ink' }
+export const assetToken = {
+  edo: 'series-1',
+  world: 'series-2',
+  sp500: 'series-3',
+  gold: 'series-4',
+  europe: 'series-5',
+  poland: 'series-6',
+  portfolio: 'series-ink',
+}
 
 // Базовые настройки осей и подсказки
 export function baseChart(t) {

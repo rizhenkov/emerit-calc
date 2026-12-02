@@ -7,6 +7,9 @@ import {
   maxDrawdown,
   ASSETS,
   MODES,
+  DEFAULT_WEIGHTS,
+  weightsLabel,
+  PRICES_PLN,
   START_AMOUNT,
   YEARLY_AMOUNT,
 } from './model/portfolio.js'
@@ -22,29 +25,49 @@ import EdoSection from './components/EdoSection.vue'
 import AccountsSection from './components/AccountsSection.vue'
 import RiskMatrix from './components/RiskMatrix.vue'
 import CorrelationTable from './components/CorrelationTable.vue'
-import ModeSwitch from './components/ModeSwitch.vue'
 import RebalanceSection from './components/RebalanceSection.vue'
+import WeightSliders from './components/WeightSliders.vue'
 
-// Все три варианта считаются один раз — переключатель только выбирает, какой показывать.
-const sims = Object.fromEntries(MODES.map((m) => [m.key, simulate(undefined, m.key)]))
+// Целевые доли — ползунки в шапке. Запоминаются в браузере (только удобство, без него всё работает).
+const WEIGHTS_KEY = 'portfel.weights'
+function loadWeights() {
+  try {
+    const w = JSON.parse(localStorage.getItem(WEIGHTS_KEY))
+    const keys = Object.keys(DEFAULT_WEIGHTS)
+    // Новых активов в старом сохранении может не быть — считаем их нулём
+    const full = w && Object.fromEntries(keys.map((k) => [k, w[k] ?? 0]))
+    if (full && keys.every((k) => Number.isFinite(full[k]) && full[k] >= 0) && Math.abs(keys.reduce((s, k) => s + full[k], 0) - 1) < 1e-6)
+      return full
+  } catch {}
+  return { ...DEFAULT_WEIGHTS }
+}
+const weights = ref(loadWeights())
+watch(weights, (v) => {
+  try {
+    localStorage.setItem(WEIGHTS_KEY, JSON.stringify(v))
+  } catch {}
+})
 
-// Выбранный режим запоминается в браузере (только удобство, без него всё работает)
+// Все три режима считаются сразу — переключатель режима только выбирает, какой показывать.
+const sims = computed(() => Object.fromEntries(MODES.map((m) => [m.key, simulate(weights.value, m.key)])))
+
+// Выбранный режим запоминается в браузере
 const STORAGE_KEY = 'portfel.mode'
 let saved = null
 try {
   saved = localStorage.getItem(STORAGE_KEY)
 } catch {}
-const mode = ref(sims[saved] ? saved : 'none')
+const mode = ref(MODES.some((m) => m.key === saved) ? saved : 'none')
 watch(mode, (v) => {
   try {
     localStorage.setItem(STORAGE_KEY, v)
   } catch {}
 })
 
-const sim = computed(() => sims[mode.value])
+const sim = computed(() => sims.value[mode.value])
 const modeInfo = computed(() => MODES.find((m) => m.key === mode.value))
 const inflContrib = inflationAdjustedContributions()
-const last = sims.none.total.length - 1
+const last = sims.value.none.total.length - 1
 
 const kpi = computed(() => {
   const s = sim.value
@@ -64,12 +87,13 @@ const kpi = computed(() => {
     mddTo: s.months[mdd.at],
   }
 })
+// Насколько удачным был период: годовая доходность S&P 500 в PLN
+const sp500Cagr = (PRICES_PLN.sp500[last] / PRICES_PLN.sp500[0]) ** (12 / last) - 1
 const firstMonth = 'янв 2012'
-const lastMonth = monthLabel(sims.none.months[last])
+const lastMonth = monthLabel(sims.value.none.months[last])
 </script>
 
 <template>
-  <ModeSwitch v-model="mode" />
   <main class="wrap">
     <header class="hero">
       <p class="eyebrow small muted">Визуальная памятка · реальные котировки {{ firstMonth }} — {{ lastMonth }}</p>
@@ -80,16 +104,20 @@ const lastMonth = monthLabel(sims.none.months[last])
         случилось бы с таким портфелем за последние 15 лет и от каких рисков защищает каждая его часть.
       </p>
       <p class="mode-note small">
-        <b>Режим «{{ modeInfo.label }}».</b> {{ modeInfo.text }} Переключатель вверху пересчитывает всю страницу.
+        <b>Режим ребалансировки «{{ modeInfo.label }}».</b> {{ modeInfo.text }} Сменить режим можно в блоке
+        <a href="#rebalance">«Ребалансировка»</a>, доли — ползунками ниже; пересчитывается вся страница.
       </p>
       <div class="alloc">
-        <div v-for="a in ASSETS" :key="a.key" class="alloc-seg" :style="{ flex: a.weight, background: a.color }">
-          <span>{{ Math.round(a.weight * 100) }}%</span>
-        </div>
+        <template v-for="a in ASSETS" :key="a.key">
+          <div v-if="weights[a.key] > 0" class="alloc-seg" :style="{ flex: weights[a.key], background: a.color }">
+            <span v-if="weights[a.key] >= 0.06">{{ Math.round(weights[a.key] * 100) }}%</span>
+          </div>
+        </template>
       </div>
       <div class="legend" style="margin-top: 8px">
-        <span v-for="a in ASSETS" :key="a.key"><i class="swatch" :style="{ background: a.color }" />{{ a.full }}</span>
+        <template v-for="a in ASSETS" :key="a.key"><span v-if="weights[a.key] > 0"><i class="swatch" :style="{ background: a.color }" />{{ a.full }}</span></template>
       </div>
+      <WeightSliders v-model="weights" />
     </header>
 
     <section class="kpis">
@@ -125,6 +153,13 @@ const lastMonth = monthLabel(sims.none.months[last])
       </div>
     </section>
 
+    <p class="card small caveat">
+      <b>Это не прогноз.</b> 2012–2026 — один из лучших периодов для американских акций: S&P 500 давал
+      {{ pct(sp500Cagr) }} в год в злотых, а за 100 лет в среднем — около 10% в год в долларах. Бывали и
+      <a href="#risk-lostDecade">десятилетия без роста</a>. В менее удачные 15 лет итог был бы заметно скромнее — а
+      доля EDO как раз на этот случай.
+    </p>
+
     <section class="section">
       <header>
         <h2>Как рос портфель</h2>
@@ -136,12 +171,12 @@ const lastMonth = monthLabel(sims.none.months[last])
     <section class="section">
       <header>
         <h2>Доли: цель и реальность</h2>
-        <p>Как далеко портфель ушёл от 40/25/25/10 в выбранном режиме ребалансировки.</p>
+        <p>Как далеко портфель ушёл от целевых {{ weightsLabel(weights) }} в выбранном режиме ребалансировки.</p>
       </header>
       <WeightsSection :sim="sim" :mode-info="modeInfo" />
     </section>
 
-    <section class="section">
+    <section class="section" id="rebalance">
       <header>
         <h2>Ребалансировка: сравнение режимов</h2>
         <p>
@@ -186,7 +221,7 @@ const lastMonth = monthLabel(sims.none.months[last])
         <h2>Карта рисков</h2>
         <p>Ни один актив не защищает от всего. Смысл портфеля — чтобы на каждый риск нашлась часть, которая его гасит.</p>
       </header>
-      <RiskMatrix />
+      <RiskMatrix :sim="sim" />
       <div style="height: 16px" />
       <CorrelationTable :sim="sim" />
     </section>
@@ -195,7 +230,7 @@ const lastMonth = monthLabel(sims.none.months[last])
       <header>
         <h2>Валютный риск: злотый как амортизатор и как угроза</h2>
         <p>
-          60% портфеля — в активах, оценённых в долларах и евро. Курс злотого может как смягчить падение рынка, так и
+          {{ Math.round((1 - weights.edo - weights.poland) * 100) }}% портфеля (по цели) — в активах, оценённых в долларах и евро. Курс злотого может как смягчить падение рынка, так и
           съесть часть роста.
         </p>
       </header>
@@ -221,7 +256,7 @@ const lastMonth = monthLabel(sims.none.months[last])
           или без IKE совсем. Считается по тарифам и законам на конец 2026 года.
         </p>
       </header>
-      <AccountsSection :ideal="sims.none.total[last]" />
+      <AccountsSection :ideal="sims.none.total[last]" :weights="weights" />
     </section>
 
     <section class="section">
@@ -243,8 +278,15 @@ const lastMonth = monthLabel(sims.none.months[last])
             месячному курсу.
           </li>
           <li>
-            Золото — цена COMEX × USD/PLN: так ведёт себя золотой ETF в PLN на GPW без хеджирования курса. Комиссия
-            фонда (около 0,5–0,7% в год) не учтена, поэтому реальный результат по золоту немного ниже.
+            MSCI Europe — iShares Core MSCI Europe UCITS ETF (IMAE, EUR, накопительный) × EUR/PLN. Польские акции —
+            Beta ETF WIG20TR (PLN, накопительный) с 2019 года; раньше его не было, поэтому до 2019 взята доходность
+            iShares MSCI Poland (IPOL, USD) × USD/PLN. В 2019–2026 ряды почти совпадали по движению (корреляция 0,98),
+            но IPOL отставал примерно на 1,7% в год. По умолчанию обе доли — 0%: добавляются ползунками.
+          </li>
+          <li>
+            Золото — цена COMEX × USD/PLN, без хеджирования курса (как iShares Physical Gold на зарубежной бирже).
+            Комиссия фонда (0,12–0,4% в год) здесь не учтена; PZU ETF Gold на GPW — с PLN-хеджем, он посчитан
+            отдельно в разделе «Где держать».
           </li>
           <li>
             EDO — реальные параметры январских серий EDO0122–EDO0136 (листы эмиссионные) и инфляция GUS. Модель сверена с
@@ -309,6 +351,10 @@ const lastMonth = monthLabel(sims.none.months[last])
 }
 .alloc-seg:last-child span {
   color: #0b0b0b;
+}
+.caveat {
+  margin-top: 16px;
+  border-left: 3px solid var(--series-4);
 }
 .kpis {
   display: grid;

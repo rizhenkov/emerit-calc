@@ -1,14 +1,11 @@
 import { MARKET } from '../data/market.js'
 import { edoEarlyFee } from '../data/edo.js'
-import { TARIFF, LIMITS_2027, ikzeRefund, ikzeLimit } from '../data/accounts.js'
-import { CONTRIBUTION_IDX, contributionAt, edoTranche } from './portfolio.js'
+import { TARIFF, LIMITS_2027, ETF_LINES, ikzeRefund, ikzeLimit } from '../data/accounts.js'
+import { CONTRIBUTION_IDX, contributionAt, edoTranche, DEFAULT_WEIGHTS, MARKET_KEYS } from './portfolio.js'
 import { VENUE_PRICES } from './instruments.js'
 
 const N = MARKET.months.length
 const LAST = N - 1
-const W = { edo: 0.4, world: 0.25, sp500: 0.25, gold: 0.1 }
-const MARKET_KEYS = ['world', 'sp500', 'gold']
-const MARKET_W = W.world + W.sp500 + W.gold
 
 /**
  * Где лежит рыночная часть (ETF и золото). Каждый «подсчёт» — свои издержки и налог при выводе.
@@ -37,17 +34,25 @@ const commissionOf = (c, amount, yearNo = Infinity) =>
   c.commission > 0 && yearNo >= (c.promoYears || 0) ? Math.max(c.commission * amount, c.minCommission || 0) : 0
 
 /**
- * Симуляция одной структуры счетов (взнос делится 40/25/25/10, без продаж).
+ * Симуляция одной структуры счетов (взнос делится по целевым долям, без продаж).
+ * EDO сверх лимита IKZE (если IKZE для EDO не хватает) уходит на обычный счёт с налогом Белки.
  * Ежегодные сборы и налоги списываются из следующего январского взноса,
  * возврат PIT за IKZE добавляется к следующему взносу — из кармана всегда 25 000 zł в год.
  * В конце всё переводится в деньги «на руки»: налоги при выводе, комиссии за продажу, выкуп EDO.
  */
-export function simulateStructure(struct, { tax: taxRegime = { regime: 'ryczalt', rate: 0.12 }, prices = VENUE_PRICES } = {}) {
+export function simulateStructure(
+  struct,
+  { tax: taxRegime = { regime: 'ryczalt', rate: 0.12 }, prices = VENUE_PRICES, weights = DEFAULT_WEIGHTS } = {},
+) {
+  const W = { edo: 0, ...Object.fromEntries(MARKET_KEYS.map((k) => [k, 0])), ...weights }
+  const MARKET_W = MARKET_KEYS.reduce((s, k) => s + W[k], 0)
+  // Обмен валюты не нужен для ETF в злотых (польские акции на GPW)
+  const fxOf = (leg, k, amount) => (ETF_LINES[leg.venue][k].local ? 0 : (leg.costs.fx || 0) * amount)
   const cap = ikzeLimit(taxRegime)
   const legs = marketLegs(struct.market, cap).map((l) => ({
     ...l,
-    units: { world: 0, sp500: 0, gold: 0 },
-    basis: { world: 0, sp500: 0, gold: 0 },
+    units: Object.fromEntries(MARKET_KEYS.map((k) => [k, 0])),
+    basis: Object.fromEntries(MARKET_KEYS.map((k) => [k, 0])),
     contributed: 0,
   }))
   const usesSuperIke = struct.edo === 'ike' || legs.some((l) => l.id === 'pko')
@@ -60,8 +65,15 @@ export function simulateStructure(struct, { tax: taxRegime = { regime: 'ryczalt'
   let pendingRefund = 0
   let lastCi = 0
   let ikzeYear = 0 // взнос в IKZE за последний январь (для отчёта)
+  let edoOverflow = 0 // сколько EDO не влезло в лимит IKZE и куплено на обычный счёт
 
-  const edoAt = (i) => tranches.reduce((s, t) => s + t.values[i], 0)
+  // Каждый транш EDO помнит, на каком счёте лежит: 'ike' | 'ikze' | 'oki' | 'taxable'
+  const edoAt = (i, wrap) => tranches.reduce((s, t) => s + (!wrap || t.wrap === wrap ? t.values[i] : 0), 0)
+  const buyEdo = (i, amount, wrap) => {
+    if (amount <= 0) return
+    const t = edoTranche(i, amount, { taxRate: wrap === 'taxable' ? TARIFF.belka : 0 })
+    tranches.push({ ...t, wrap })
+  }
 
   // Сборы за период между месяцами from и to
   function periodCosts(from, to) {
@@ -70,12 +82,12 @@ export function simulateStructure(struct, { tax: taxRegime = { regime: 'ryczalt'
     let due = 0
     const frac = months / 12
     if (usesSuperIke) due += TARIFF.superIke.fixedYear * frac
-    if (struct.edo === 'ike') due += TARIFF.superIke.edoPctYear * edoValue[to] * frac
+    if (struct.edo === 'ike') due += TARIFF.superIke.edoPctYear * edoAt(to, 'ike') * frac
     if (struct.edo === 'ikze') due += TARIFF.ikzeObligacje.fixedYear * frac
     cost.accountFees += due
     if (struct.edo === 'oki') {
       let sum = 0
-      for (let j = from + 1; j <= to; j++) sum += edoValue[j]
+      for (let j = from + 1; j <= to; j++) sum += edoAt(j, 'oki')
       const avg = sum / months
       const t = Math.max(avg - LIMITS_2027.okiSavings, 0) * TARIFF.oki.rate * frac
       tax.oki += t
@@ -97,15 +109,19 @@ export function simulateStructure(struct, { tax: taxRegime = { regime: 'ryczalt'
 
       // EDO
       const edoAmt = cash * W.edo
-      tranches.push(edoTranche(i, edoAmt, { taxRate: struct.edo === 'taxable' ? TARIFF.belka : 0 }))
       if (struct.edo === 'ikze') {
-        if (edoAmt > cap) throw new Error(`EDO-часть взноса ${Math.round(edoAmt)} zł больше лимита IKZE ${cap} zł`)
-        ikzeIn += edoAmt
+        const inIkze = Math.min(edoAmt, cap)
+        buyEdo(i, inIkze, 'ikze')
+        buyEdo(i, edoAmt - inIkze, 'taxable')
+        edoOverflow += edoAmt - inIkze
+        ikzeIn += inIkze
+      } else {
+        buyEdo(i, edoAmt, struct.edo)
       }
 
       // ETF и золото: заполняем подсчёта по очереди (сначала IKZE до лимита)
       let marketLeft = cash * MARKET_W
-      for (const leg of legs) {
+      for (const leg of MARKET_W > 0 ? legs : []) {
         const legAmt = leg.cap ? Math.min(marketLeft, leg.cap) : marketLeft
         marketLeft -= legAmt
         leg.contributed += legAmt
@@ -114,7 +130,7 @@ export function simulateStructure(struct, { tax: taxRegime = { regime: 'ryczalt'
           const amt = (legAmt * W[k]) / MARKET_W
           if (amt <= 0) continue
           const com = commissionOf(leg.costs, amt, CONTRIBUTION_IDX.indexOf(i))
-          const fx = (leg.costs.fx || 0) * amt
+          const fx = fxOf(leg, k, amt)
           cost.commissions += com
           cost.fx += fx
           leg.units[k] += (amt - com - fx) / prices[leg.venue][k][i]
@@ -144,15 +160,15 @@ export function simulateStructure(struct, { tax: taxRegime = { regime: 'ryczalt'
     const bonds = nom / 100
     const accruedPerBond = Math.max(v / bonds - 100, 0)
     // Выкуп при выводе из IKE/IKZE — без комиссии (лист эмиссионный), иначе — досрочный выкуп с комиссией
-    const fee = struct.edo === 'ike' || struct.edo === 'ikze' ? 0 : bonds * Math.min(edoEarlyFee(t.series[LAST]), accruedPerBond)
+    const fee = t.wrap === 'ike' || t.wrap === 'ikze' ? 0 : bonds * Math.min(edoEarlyFee(t.series[LAST]), accruedPerBond)
     cost.edoRedeem += fee
     let net = v - fee
-    if (struct.edo === 'taxable') {
+    if (t.wrap === 'taxable') {
       const t19 = Math.max(v - nom - fee, 0) * TARIFF.belka
       tax.belka += t19
       net -= t19
     }
-    if (struct.edo === 'ikze') {
+    if (t.wrap === 'ikze') {
       const t10 = net * TARIFF.ikzeExit
       tax.exit += t10
       net -= t10
@@ -168,7 +184,7 @@ export function simulateStructure(struct, { tax: taxRegime = { regime: 'ryczalt'
       const proceeds = leg.units[k] * prices[leg.venue][k][LAST]
       if (proceeds <= 0) continue
       const com = commissionOf(leg.costs, proceeds)
-      const fx = (leg.costs.fx || 0) * proceeds
+      const fx = fxOf(leg, k, proceeds)
       cost.commissions += com
       cost.fx += fx
       let net = proceeds - com - fx
@@ -198,6 +214,7 @@ export function simulateStructure(struct, { tax: taxRegime = { regime: 'ryczalt'
     edoFinal: edoValue[LAST],
     legs: legsOut,
     ikzeYear,
+    edoOverflow,
     cost,
     costsTotal,
     tax,

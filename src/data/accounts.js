@@ -58,11 +58,17 @@ export const ETF_LINES = {
     world: { name: 'iShares Core MSCI World (IWDA)', ter: 0.2, baseTer: 0.2, hedged: false },
     sp500: { name: 'iShares Core S&P 500 (CSPX)', ter: 0.07, baseTer: 0.07, hedged: false },
     gold: { name: 'iShares Physical Gold (IGLN)', ter: 0.12, baseTer: 0, hedged: false },
+    europe: { name: 'iShares Core MSCI Europe (IMAE)', ter: 0.12, baseTer: 0.12, hedged: false },
+    // Польский ETF покупается на GPW в злотых — без обмена валюты
+    poland: { name: 'Beta ETF WIG20TR (ETFBW20TR)', ter: 0.5, baseTer: 0.5, hedged: false, local: true },
   },
   gpw: {
     world: { name: 'PZU ETF MSCI World (ETFPZUWORLD)', ter: 0.6, baseTer: 0.2, hedged: true },
     sp500: { name: 'Amundi Core S&P 500 Swap (ETFSP500)', ter: 0.05, baseTer: 0.07, hedged: false },
     gold: { name: 'PZU ETF Gold (ETFPZUGOLD)', ter: 0.4, baseTer: 0, hedged: true },
+    // MSCI Europe на GPW нет — в Super IKE эта доля покупается как PZU ETF MSCI World
+    europe: { name: 'нет на GPW → PZU ETF MSCI World', base: 'world', ter: 0.6, baseTer: 0.2, hedged: true },
+    poland: { name: 'Beta ETF WIG20TR (ETFBW20TR)', ter: 0.5, baseTer: 0.5, hedged: false, local: true },
   },
 }
 
@@ -169,7 +175,7 @@ export const STRUCTURES = [
 export const ACCOUNT_FACTS = [
   {
     title: 'ETF на GPW — не те же самые',
-    text: 'IWDA и CSPX на основном рынке GPW нет. IWDA торгуется на GlobalConnect, но PKO BP к нему доступа не даёт. Поэтому в Super IKE: MSCI World — PZU ETF MSCI World (PLN-хедж, 0,4% за управление, TER ~0,6%), золото — PZU ETF Gold (PLN-хедж, 0,4%), S&P 500 — Amundi Core S&P 500 Swap (ETFSP500, без хеджа, 0,05%). Хедж убирает курс злотого из результата и приносит разницу ставок PLN − USD.',
+    text: 'IWDA и CSPX на основном рынке GPW нет. IWDA торгуется на GlobalConnect, но PKO BP к нему доступа не даёт. Поэтому в Super IKE: MSCI World — PZU ETF MSCI World (PLN-хедж, 0,4% за управление, TER ~0,6%), золото — PZU ETF Gold (PLN-хедж, 0,4%), S&P 500 — Amundi Core S&P 500 Swap (ETFSP500, без хеджа, 0,05%). Хедж убирает курс злотого из результата и приносит разницу ставок PLN − USD. MSCI Europe на GPW нет — в Super IKE эта доля в расчёте покупается как PZU ETF MSCI World. Польские акции (Beta ETF WIG20TR, ~0,5% в год) есть на GPW и доступны с любого счёта.',
   },
   {
     title: 'IKE может быть только одно',

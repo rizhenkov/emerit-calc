@@ -1,6 +1,18 @@
 <script setup>
-import { RISKS, PROTECT_LABEL, EPISODES } from '../data/content.js'
+import { computed } from 'vue'
+import { RISKS, PROTECT_LABEL, EPISODES, US_SHARE_OF_WORLD } from '../data/content.js'
 import { ASSETS } from '../model/portfolio.js'
+import { pct } from '../format.js'
+
+const props = defineProps({ sim: Object })
+// Доля американских акций в портфеле на последний месяц: весь S&P 500 + ~70% MSCI World
+const usShare = computed(() => {
+  if (!props.sim) return null
+  const L = props.sim.total.length - 1
+  const v = props.sim.values
+  return (v.sp500[L] + US_SHARE_OF_WORLD * v.world[L]) / props.sim.total[L]
+})
+const targetUsShare = computed(() => (props.sim ? props.sim.weights.sp500 + props.sim.weights.world * US_SHARE_OF_WORLD : 0))
 
 const icon = { yes: '✓', partial: '◐', no: '✕' }
 const epTitle = (id) => EPISODES.find((e) => e.id === id)?.title
@@ -41,6 +53,10 @@ const epTitle = (id) => EPISODES.find((e) => e.id === id)?.title
     <article v-for="r in RISKS" :id="'risk-' + r.id" :key="r.id" class="card">
       <h3>{{ r.title }}</h3>
       <p class="small" style="margin-top: 6px">{{ r.text }}</p>
+      <p v-if="r.id === 'usdShock' && usShare !== null" class="small" style="margin-top: 6px">
+        <b>Сейчас в американских акциях {{ pct(usShare) }} портфеля</b> (по цели — {{ pct(targetUsShare) }}). Падение
+        доллара на 15% к злотому само по себе — это около {{ pct(-usShare * 0.15) }} портфеля.
+      </p>
       <div class="chips">
         <span v-for="a in ASSETS" :key="a.key" class="chip small">
           <span :class="['badge', r[a.key]]">{{ icon[r[a.key]] }}</span>{{ a.name }}

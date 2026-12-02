@@ -74,7 +74,7 @@ const option = computed(() => {
     <div class="card">
       <div class="chart-title">
         <h3>Лестница EDO сейчас</h3>
-        <span class="small muted">{{ sim.mode === 'none' ? 'каждый январь 40% взноса' : 'сколько EDO куплено в каждом январе' }}</span>
+        <span class="small muted">{{ sim.mode === 'none' ? `каждый январь ${Math.round(sim.weights.edo * 100)}% взноса` : 'сколько EDO куплено в каждом январе' }}</span>
       </div>
       <div class="table-scroll">
         <table>
