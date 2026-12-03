@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-import { STRUCTURES, RYCZALT_RATES, ACCOUNT_FACTS, ACCOUNT_SOURCES, TARIFF, ikzeRefund, ikzeLimit, SKALA } from '../data/accounts.js'
+import { STRUCTURES, RYCZALT_RATES, ACCOUNT_FACTS, ACCOUNT_SOURCES, TARIFF, ikzeRefund, ikzeLimit, SKALA, skalaTax } from '../data/accounts.js'
 import { simulateStructure } from '../model/accounts.js'
 import { startYearOf } from '../model/portfolio.js'
 import { VENUE_PRICES_BASE, VENUE_PRICES_NO_HEDGE } from '../model/instruments.js'
@@ -59,6 +59,14 @@ const gpwEffect = computed(() => {
 const edoPct = computed(() => Math.round(props.weights.edo * 100))
 const marketPct = computed(() => 100 - edoPct.value)
 const signed = (v) => (v > 0 ? '+' : '') + kpln(v)
+
+// Досрочное закрытие IKZE с EDO одним годом (без других доходов по шкале)
+const ikzeClose = computed(() => {
+  const r = by.value['alior-ikze']?.r
+  const amount = r ? r.pots.filter((p) => p.type === 'ikze').reduce((a, p) => a + p.value, 0) : 0
+  const tax = skalaTax(amount)
+  return { amount, tax, rate: amount > 0 ? tax / amount : 0 }
+})
 
 // IKZE «на пальцах»: 100 zł до налога, актив вырос в GROWTH раз
 const GROWTH = 1.6
@@ -153,12 +161,22 @@ const rateBtn = (r) => String(+(r * 100).toFixed(1)).replace('.', ',') + '%'
             <th>Налоги</th>
             <th v-if="opts.ikze">Вычет IKZE</th>
             <th>Против Super IKE</th>
-            <th>Для пенсии</th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="x in results" :key="x.key" :class="{ chosen: accountChoice.structure === x.key }">
-            <td>{{ x.name }}</td>
+            <td>
+              <button
+                type="button"
+                class="pick"
+                :class="{ on: accountChoice.structure === x.key }"
+                :aria-pressed="accountChoice.structure === x.key"
+                :title="accountChoice.structure === x.key ? 'Снять выбор' : 'Считать пенсионный блок по этому варианту'"
+                @click="choose(x.key)"
+              >
+                <span class="dot" aria-hidden="true"></span>{{ x.name }}
+              </button>
+            </td>
             <td><b>{{ pln(x.r.net) }}</b></td>
             <td :title="`брокер ${pln(x.r.cost.commissions)}, валюта ${pln(x.r.cost.fx)}, ведение счетов ${pln(x.r.cost.accountFees)}, выкуп EDO ${pln(x.r.cost.edoRedeem)}`">
               {{ pln(x.r.costsTotal) }}
@@ -170,17 +188,6 @@ const rateBtn = (r) => String(+(r * 100).toFixed(1)).replace('.', ',') + '%'
             <td :class="x.vsSuper > 0.5 ? 'pos' : x.vsSuper < -0.5 ? 'neg' : ''">
               {{ Math.abs(x.vsSuper) < 0.5 ? '—' : (x.vsSuper > 0 ? '+' : '') + pln(x.vsSuper) }}
             </td>
-            <td>
-              <button
-                type="button"
-                class="pick"
-                :class="{ on: accountChoice.structure === x.key }"
-                :aria-pressed="accountChoice.structure === x.key"
-                @click="choose(x.key)"
-              >
-                {{ accountChoice.structure === x.key ? '✓ Мой вариант' : 'Выбрать' }}
-              </button>
-            </td>
           </tr>
         </tbody>
       </table>
@@ -191,7 +198,7 @@ const rateBtn = (r) => String(+(r * 100).toFixed(1)).replace('.', ',') + '%'
         суммы на каждом счёте, их комиссии, сборы и налоги при выплатах.
       </template>
       <template v-else>
-        Нажмите «Выбрать» в строке своего варианта — <a href="#pension">пенсионный блок</a> возьмёт из него точные
+        Отметьте кружком свой вариант в таблице — <a href="#pension">пенсионный блок</a> возьмёт из него точные
         суммы по счетам, комиссии и налоги вместо приблизительного «Где лежат деньги».
       </template>
     </p>
@@ -229,7 +236,11 @@ const rateBtn = (r) => String(+(r * 100).toFixed(1)).replace('.', ',') + '%'
           платятся только с EDO: налог отложен на медленный актив, а сэкономленное работает в быстром. Это сработало,
           потому что акции за 15 лет обогнали EDO; если не обгонят — останется только {{ pct(example.edge, true) }}.
         </template>
-        Деньги в IKZE заблокированы до 65 лет.
+        Деньги в IKZE заблокированы до 65 лет, и это не мелочь: частями раньше их не снять, только закрыть счёт
+        целиком (zwrot), и тогда вся сумма за один год идёт в доход по шкале PIT. Закрыть IKZE на
+        {{ kpln(ikzeClose.amount) }} zł стоит {{ kpln(ikzeClose.tax) }} zł налога ({{ pct(ikzeClose.rate) }}) против 10% после 65.
+        Вся выгода выше — только если до 65 хватит денег с других счетов; что будет при раннем выходе — в
+        <a href="#pension">пенсионном блоке</a>.
       </p>
       <div class="example">
         <h4>IKZE на пальцах: 100 zł до налога, вычет {{ rateLabel }}, актив вырос в {{ String(GROWTH).replace('.', ',') }} раза</h4>
@@ -519,22 +530,38 @@ const rateBtn = (r) => String(+(r * 100).toFixed(1)).replace('.', ',') + '%'
 }
 .pick {
   font: inherit;
-  font-size: 12px;
-  white-space: nowrap;
-  padding: 3px 10px;
-  border-radius: 7px;
-  border: 1px solid var(--border);
-  background: var(--surface-2);
-  color: var(--text-2);
+  color: inherit;
+  text-align: left;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
   cursor: pointer;
 }
-.pick.on {
+.pick .dot {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1.5px solid var(--text-2);
+  position: relative;
+  top: 1px;
+}
+.pick:hover .dot {
   border-color: var(--series-1);
-  color: var(--text);
+}
+.pick.on {
   font-weight: 600;
+}
+.pick.on .dot {
+  border-color: var(--series-1);
+  background: radial-gradient(circle, var(--series-1) 0 3px, transparent 3.5px);
 }
 .pick:focus-visible {
   outline: 2px solid var(--series-1);
+  outline-offset: 2px;
 }
 tr.chosen td {
   background: var(--surface-2);

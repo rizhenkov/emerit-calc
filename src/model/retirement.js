@@ -2,7 +2,7 @@ import { MARKET } from '../data/market.js'
 import { CPI_NOV } from '../data/edo.js'
 import { LIMITS_2027, TARIFF, skalaTax } from '../data/accounts.js'
 import { PRICES_PLN, MARKET_KEYS } from './portfolio.js'
-import { VENUE_PRICES } from './instruments.js'
+import { VENUE_PRICES_FUTURE } from './instruments.js'
 
 /*
  * Пенсия начинается «сегодня» (последний месяц данных). Будущего в данных нет, поэтому
@@ -34,9 +34,10 @@ for (let y = 2002; y <= 2025; y++) {
   const r = Object.fromEntries(MARKET_KEYS.map((k) => [k, PRICES_PLN[k][b] / PRICES_PLN[k][a] - 1]))
   // EDO: инфляция прошлого ноября (отрицательная = 0) + маржа — так считается ставка следующего года
   r.edo = Math.max(CPI_NOV[y - 1], 0) / 100 + EDO_MARGIN
-  // Те же годы для реальных ETF на площадках: зарубежные (IWDA, CSPX, IGLN…) и GPW (PZU ETF с PLN-хеджем и др.)
+  // Те же годы для реальных ETF на площадках: зарубежные (IWDA, CSPX, IGLN…) и GPW (PZU ETF с PLN-хеджем и др.).
+  // У ETF с хеджем — доходность индекса в USD того года плюс сегодняшняя разница ставок PLN − USD
   const rv = Object.fromEntries(
-    Object.entries(VENUE_PRICES).map(([venue, pr]) => [
+    Object.entries(VENUE_PRICES_FUTURE).map(([venue, pr]) => [
       venue,
       { ...Object.fromEntries(MARKET_KEYS.map((k) => [k, pr[k][b] / pr[k][a] - 1])), edo: r.edo },
     ]),
@@ -118,18 +119,28 @@ function grossFor(type, net, age, profit, other, rulesOk) {
   if (type === 'taxable') return belka(net)
   if (type === 'oki') return net // в OKI налог платится ежегодно со стоимости, при выплате — ничего
   if (type === 'ike') return rulesOk && age >= RULES.ikeAge ? net : belka(net) // до 60 — zwrot: 19% с прибыли
-  // IKZE
-  if (rulesOk && age >= RULES.ikzeAge) return net / (1 - TARIFF.ikzeExit)
-  // zwrot до 65: вся сумма — доход по шкале PIT вместе с прочими доходами года
-  const base = skalaTax(other)
-  let lo = net
-  let hi = net / (1 - 0.32) + 1
-  for (let i = 0; i < 40; i++) {
-    const g = (lo + hi) / 2
-    if (g - (skalaTax(other + g) - base) < net) lo = g
-    else hi = g
+  // IKZE: частями — только после 65 (и взносах в 5 годах), 10% с каждой выплаты.
+  // До 65 частичного вывода нет — только zwrot всего счёта (см. closeIkze).
+  return net / (1 - TARIFF.ikzeExit)
+}
+
+/**
+ * Досрочный zwrot IKZE: счёт закрывается целиком, вся сумма за один год идёт в доход по шкале PIT
+ * вместе с прочими доходами (пенсия ZUS) — даже у JDG на ryczałcie. Деньги после налога ложатся
+ * на обычный счёт с теми же активами. Возвращает налог.
+ */
+function closeIkze(legs, other) {
+  const locked = legs.filter((l) => l.type === 'ikze' && l.v > 0)
+  const amount = locked.reduce((a, l) => a + l.v, 0)
+  if (amount <= 0) return 0
+  const tax = skalaTax(other + amount) - skalaTax(other)
+  for (const l of locked) {
+    l.v -= (tax * l.v) / amount
+    l.b = l.v
+    l.type = 'taxable'
+    l.fee = NO_FEE
   }
-  return hi
+  return tax
 }
 
 /**
@@ -158,6 +169,9 @@ export function runRetirement(p, { detail = false } = {}) {
   let taxTotal = 0
   let withdrawnTotal = 0
   let costTotal = 0 // сборы за счета, налог OKI и комиссии за продажу
+  let zwrotCount = 0 // в скольких сценариях IKZE пришлось закрыть досрочно
+  const zwrotAges = []
+  const ikzeOpen = (age) => rulesOk && age >= RULES.ikzeAge
 
   for (let s = 0; s < PATHS; s++) {
     const legs = legTpl.map((l) => ({ ...l, v: l.value, b: l.basis }))
@@ -177,19 +191,37 @@ export function runRetirement(p, { detail = false } = {}) {
         l.v -= fee
         fees += fee
       }
-      const total = legs.reduce((a, l) => a + l.v, 0)
-      let gross = 0
+      // Снимаем пропорционально со всех доступных счетов; IKZE до 65 не трогаем — частями оттуда нельзя
       let taxYear = 0
-      const g = legs.map((l) => {
-        if (total <= 0) return 0
-        const net = (need * l.v) / total
-        const afterTax = grossFor(l.type, net, age, l.v > 0 ? Math.max(0, 1 - l.b / l.v) : 0, zus, rulesOk)
-        const x = afterTax / (1 - l.sellCost * (1 - (l.mix.edo || 0))) // комиссия и обмен валюты при продаже ETF
-        taxYear += afterTax - net
-        fees += x - afterTax
-        gross += x
-        return x
-      })
+      let total = 0
+      let gross = 0
+      let plan = []
+      const planYear = () => {
+        const avail = legs.map((l) => l.v > 0 && (l.type !== 'ikze' || ikzeOpen(age)))
+        total = legs.reduce((a, l, i) => a + (avail[i] ? l.v : 0), 0)
+        gross = 0
+        plan = legs.map((l, i) => {
+          if (!avail[i] || total <= 0) return { x: 0, tax: 0 }
+          const net = (need * l.v) / total
+          const afterTax = grossFor(l.type, net, age, Math.max(0, 1 - l.b / l.v), zus, rulesOk)
+          const x = afterTax / (1 - l.sellCost * (1 - (l.mix.edo || 0))) // комиссия и обмен валюты при продаже ETF
+          gross += x
+          return { x, tax: afterTax - net }
+        })
+      }
+      planYear()
+      // Остальных счетов не хватает, а IKZE ещё закрыт — приходится закрыть его целиком (zwrot)
+      if (gross > total + 1e-6 && !ikzeOpen(age) && legs.some((l) => l.type === 'ikze' && l.v > 0)) {
+        taxYear += closeIkze(legs, zus)
+        zwrotCount++
+        zwrotAges.push(age)
+        planYear()
+      }
+      const g = plan.map((x) => x.x)
+      for (const x of plan) {
+        taxYear += x.tax
+      }
+      fees += gross - plan.reduce((a, x) => a + x.tax, 0) - (total > 0 ? need : 0)
       if (gross > total + 1e-6) {
         done = t + (gross > 0 ? total / gross : 0) // хватило на часть года
         if (real) for (let u = t + 1; u <= horizon; u++) real[u][s] = 0
@@ -223,6 +255,8 @@ export function runRetirement(p, { detail = false } = {}) {
     taxEarly: Math.max(0, taxEarly / PATHS),
     taxShare: withdrawnTotal > 0 ? Math.max(0, taxTotal / (taxTotal + costTotal + withdrawnTotal)) : 0,
     costShare: withdrawnTotal > 0 ? Math.max(0, costTotal / (taxTotal + costTotal + withdrawnTotal)) : 0,
+    zwrotShare: zwrotCount / PATHS,
+    zwrotAge: zwrotAges.length ? zwrotAges.sort((a, b) => a - b)[Math.floor(zwrotAges.length / 2)] : null,
   }
   if (real) {
     res.bands = real.map((row) => {
