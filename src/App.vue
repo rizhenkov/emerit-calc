@@ -118,6 +118,7 @@ const STEPS = [
 const STEP_KEYS = STEPS.map((s) => s.key)
 // Якоря внутри шагов: карточки рисков и кризисных эпизодов
 const ANCHOR_PREFIX = { 'risk-': 'why', 'ep-': 'stress' }
+const ANCHOR_IDS = { edo: 'why' }
 
 const STEP_KEY = 'portfel.step'
 const VISITED_KEY = 'portfel.visited'
@@ -161,6 +162,7 @@ function scrollToStage() {
 function parseHash(hash) {
   const id = decodeURIComponent((hash || '').replace(/^#\/?/, ''))
   if (STEP_KEYS.includes(id)) return { step: id }
+  if (ANCHOR_IDS[id]) return { step: ANCHOR_IDS[id], anchor: id }
   const pre = Object.keys(ANCHOR_PREFIX).find((p) => id.startsWith(p))
   return pre ? { step: ANCHOR_PREFIX[pre], anchor: id } : null
 }
@@ -175,7 +177,10 @@ async function applyHash() {
 }
 /** Переход на шаг: пишется в адрес, поэтому кнопка «Назад» браузера возвращает на предыдущий шаг */
 function go(key) {
-  if (location.hash === '#' + key) return scrollToStage()
+  if (location.hash === '#' + key) {
+    const anchor = parseHash('#' + key)?.anchor
+    return anchor ? document.getElementById(anchor)?.scrollIntoView({ behavior: 'smooth', block: 'start' }) : scrollToStage()
+  }
   location.hash = key
 }
 onMounted(() => {
@@ -290,6 +295,11 @@ const doneCount = computed(() => STEPS.filter((s) => s.key !== 'summary' && visi
             каждый январь ещё {{ pln(YEARLY_AMOUNT) }}, все проценты и дивиденды реинвестируются. Выберите готовый набор
             или настройте доли — ниже сразу видно, что было бы с таким портфелем за последние {{ pageYears }} {{ yearsWord(pageYears) }}.
           </p>
+          <p class="small edo-note">
+            <b>EDO</b> — 10-летние облигации Skarbu Państwa: 1-й год фиксированная ставка, дальше инфляция + маржа. На
+            бирже не торгуются, номинал гарантирован государством, поэтому их цена не колеблется вместе с рынком — это
+            защитная часть портфеля. <a href="#edo" @click.prevent="go('edo')">Подробнее об EDO →</a>
+          </p>
           <div class="card">
             <div class="alloc">
               <template v-for="a in ASSETS" :key="a.key">
@@ -379,7 +389,8 @@ const doneCount = computed(() => STEPS.filter((s) => s.key !== 'summary' && visi
         <div v-show="step === 'stress'" class="step-body">
           <p class="lead muted">
             Посмотрите на худшие моменты. Если они выглядят слишком страшно — <a href="#portfolio" @click.prevent="go('portfolio')">вернитесь к долям</a>
-            и добавьте EDO: все шаги пересчитаются.
+            и добавьте EDO: их стоимость в кризис не падает, а продолжает расти на проценты (инфляция + маржа). Все шаги
+            пересчитаются. <a href="#edo" @click.prevent="go('edo')">Подробнее об EDO →</a>
           </p>
           <section class="section first">
             <header>
@@ -444,7 +455,7 @@ const doneCount = computed(() => STEPS.filter((s) => s.key !== 'summary' && visi
             </header>
             <CurrencySection :years="pageYears" />
           </section>
-          <section class="section">
+          <section id="edo" class="section">
             <header>
               <h3>EDO: защитная основа</h3>
               <p>
@@ -730,6 +741,14 @@ const doneCount = computed(() => STEPS.filter((s) => s.key !== 'summary' && visi
   color: var(--series-1);
   cursor: pointer;
   text-decoration: underline;
+}
+
+.edo-note {
+  max-width: 760px;
+  margin: -6px 0 16px;
+  padding-left: 12px;
+  border-left: 3px solid var(--series-1);
+  color: var(--text-2);
 }
 
 /* ---------- поделиться ---------- */
