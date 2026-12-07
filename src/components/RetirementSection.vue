@@ -408,12 +408,20 @@ const option = computed(() => {
         <span class="small muted">Возраст, когда начинаете снимать</span>
         <span class="in"><input type="number" min="35" max="80" :value="f.age" @change="setNum('age', $event.target.value, 35, 80)" /> лет</span>
       </label>
-      <div class="fld wide">
-        <span class="small muted">Взносы — задаются на шаге <a href="#portfolio">«Портфель»</a></span>
-        <span>
-          <b>{{ pln(f.start) }}</b> в январе {{ startYear }}, затем по <b>{{ pln(f.yearly) }}</b> каждый январь —
-          {{ savedYears }} {{ yearsWord(savedYears) }} накоплений
+      <label class="fld">
+        <span class="small muted">Сколько лет копите</span>
+        <span class="in">
+          <input type="range" min="1" :max="MAX_SAVED" :value="savedYears" @change="setSavedYears($event.target.value)" />
+          <b class="num">{{ savedYears }}</b>
         </span>
+        <span class="small muted">
+          с января {{ startYear }}<template v-if="savedYears < RULES.minYears">; меньше {{ RULES.minYears }} лет — льготы IKE/IKZE не действуют</template>;
+          то же значение, что на шаге «Портфель»
+        </span>
+      </label>
+      <div class="fld">
+        <span class="small muted">Взносы — задаются на шаге <a href="#portfolio">«Портфель»</a></span>
+        <span><b>{{ pln(f.start) }}</b> на старте, затем по <b>{{ pln(f.yearly) }}</b> каждый январь</span>
       </div>
       <label class="fld">
         <span class="small muted">Снимать в месяц, в сегодняшних злотых</span>
