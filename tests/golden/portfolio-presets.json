@@ -1,0 +1,569 @@
+{
+  "safe · none · 5": {
+    "total": 150498.91,
+    "contributed": 125000,
+    "xirr": 0.064301,
+    "mdd": 0,
+    "worstYear": "2022: 0.017",
+    "fees": 0,
+    "sold": 0
+  },
+  "safe · none · 15": {
+    "total": 609757.61,
+    "contributed": 375000,
+    "xirr": 0.059216,
+    "mdd": 0,
+    "worstYear": "2017: 0.020124",
+    "fees": 0,
+    "sold": 0
+  },
+  "safe · none · 25": {
+    "total": 1386870.88,
+    "contributed": 625000,
+    "xirr": 0.057159,
+    "mdd": 0,
+    "worstYear": "2017: 0.022056",
+    "fees": 0,
+    "sold": 0
+  },
+  "safe · contrib · 5": {
+    "total": 150498.91,
+    "contributed": 125000,
+    "xirr": 0.064301,
+    "mdd": 0,
+    "worstYear": "2022: 0.017",
+    "fees": 0,
+    "sold": 0
+  },
+  "safe · contrib · 15": {
+    "total": 609757.61,
+    "contributed": 375000,
+    "xirr": 0.059216,
+    "mdd": 0,
+    "worstYear": "2017: 0.020124",
+    "fees": 0,
+    "sold": 0
+  },
+  "safe · contrib · 25": {
+    "total": 1386870.88,
+    "contributed": 625000,
+    "xirr": 0.057159,
+    "mdd": 0,
+    "worstYear": "2017: 0.022056",
+    "fees": 0,
+    "sold": 0
+  },
+  "safe · full · 5": {
+    "total": 150498.91,
+    "contributed": 125000,
+    "xirr": 0.064301,
+    "mdd": 0,
+    "worstYear": "2022: 0.017",
+    "fees": 0,
+    "sold": 0
+  },
+  "safe · full · 15": {
+    "total": 609757.61,
+    "contributed": 375000,
+    "xirr": 0.059216,
+    "mdd": 0,
+    "worstYear": "2017: 0.020124",
+    "fees": 0,
+    "sold": 0
+  },
+  "safe · full · 25": {
+    "total": 1386870.88,
+    "contributed": 625000,
+    "xirr": 0.057159,
+    "mdd": 0,
+    "worstYear": "2017: 0.022056",
+    "fees": 0,
+    "sold": 0
+  },
+  "careful · none · 5": {
+    "total": 163762.03,
+    "contributed": 125000,
+    "xirr": 0.094003,
+    "mdd": -0.022883,
+    "worstYear": "2022: -0.008072",
+    "fees": 0,
+    "sold": 0
+  },
+  "careful · none · 15": {
+    "total": 815112.32,
+    "contributed": 375000,
+    "xirr": 0.092961,
+    "mdd": -0.039843,
+    "worstYear": "2022: 0.000459",
+    "fees": 0,
+    "sold": 0
+  },
+  "careful · none · 25": {
+    "total": 2168514.83,
+    "contributed": 625000,
+    "xirr": 0.08647,
+    "mdd": -0.04794,
+    "worstYear": "2022: -0.007946",
+    "fees": 0,
+    "sold": 0
+  },
+  "careful · contrib · 5": {
+    "total": 163881.99,
+    "contributed": 125000,
+    "xirr": 0.094262,
+    "mdd": -0.022883,
+    "worstYear": "2022: -0.008072",
+    "fees": 0,
+    "sold": 0
+  },
+  "careful · contrib · 15": {
+    "total": 770664.39,
+    "contributed": 375000,
+    "xirr": 0.086514,
+    "mdd": -0.022784,
+    "worstYear": "2017: 0.011383",
+    "fees": 0,
+    "sold": 0
+  },
+  "careful · contrib · 25": {
+    "total": 2122311.24,
+    "contributed": 625000,
+    "xirr": 0.085088,
+    "mdd": -0.052321,
+    "worstYear": "2004: -0.00403",
+    "fees": 0,
+    "sold": 0
+  },
+  "careful · full · 5": {
+    "total": 164081.23,
+    "contributed": 125000,
+    "xirr": 0.094691,
+    "mdd": -0.022883,
+    "worstYear": "2022: -0.008072",
+    "fees": 0,
+    "sold": 1460.5
+  },
+  "careful · full · 15": {
+    "total": 775324.68,
+    "contributed": 375000,
+    "xirr": 0.087209,
+    "mdd": -0.022186,
+    "worstYear": "2017: 0.011383",
+    "fees": 0,
+    "sold": 59541.96
+  },
+  "careful · full · 25": {
+    "total": 1985390.02,
+    "contributed": 625000,
+    "xirr": 0.080791,
+    "mdd": -0.052321,
+    "worstYear": "2004: -0.00403",
+    "fees": 349.4,
+    "sold": 313666.43
+  },
+  "moderate · none · 5": {
+    "total": 171142.12,
+    "contributed": 125000,
+    "xirr": 0.109621,
+    "mdd": -0.046478,
+    "worstYear": "2022: -0.031942",
+    "fees": 0,
+    "sold": 0
+  },
+  "moderate · none · 15": {
+    "total": 938457.06,
+    "contributed": 375000,
+    "xirr": 0.109034,
+    "mdd": -0.070514,
+    "worstYear": "2022: -0.038837",
+    "fees": 0,
+    "sold": 0
+  },
+  "moderate · none · 25": {
+    "total": 2598856.25,
+    "contributed": 625000,
+    "xirr": 0.097986,
+    "mdd": -0.123082,
+    "worstYear": "2022: -0.045597",
+    "fees": 0,
+    "sold": 0
+  },
+  "moderate · contrib · 5": {
+    "total": 171427.22,
+    "contributed": 125000,
+    "xirr": 0.110212,
+    "mdd": -0.043442,
+    "worstYear": "2022: -0.031942",
+    "fees": 0,
+    "sold": 0
+  },
+  "moderate · contrib · 15": {
+    "total": 883574.72,
+    "contributed": 375000,
+    "xirr": 0.102182,
+    "mdd": -0.047863,
+    "worstYear": "2022: -0.011605",
+    "fees": 0,
+    "sold": 0
+  },
+  "moderate · contrib · 25": {
+    "total": 2533864.35,
+    "contributed": 625000,
+    "xirr": 0.096385,
+    "mdd": -0.136786,
+    "worstYear": "2002: -0.039098",
+    "fees": 0,
+    "sold": 0
+  },
+  "moderate · full · 5": {
+    "total": 171716.94,
+    "contributed": 125000,
+    "xirr": 0.110812,
+    "mdd": -0.043442,
+    "worstYear": "2022: -0.031942",
+    "fees": 0,
+    "sold": 1697.55
+  },
+  "moderate · full · 15": {
+    "total": 891251.28,
+    "contributed": 375000,
+    "xirr": 0.103168,
+    "mdd": -0.045545,
+    "worstYear": "2022: -0.003747",
+    "fees": 91.91,
+    "sold": 76724.79
+  },
+  "moderate · full · 25": {
+    "total": 2402839.97,
+    "contributed": 625000,
+    "xirr": 0.093019,
+    "mdd": -0.136786,
+    "worstYear": "2002: -0.039098",
+    "fees": 925.18,
+    "sold": 430182.07
+  },
+  "classic · none · 5": {
+    "total": 174684.5,
+    "contributed": 125000,
+    "xirr": 0.116907,
+    "mdd": -0.057791,
+    "worstYear": "2022: -0.044875",
+    "fees": 0,
+    "sold": 0
+  },
+  "classic · none · 15": {
+    "total": 979404.41,
+    "contributed": 375000,
+    "xirr": 0.113873,
+    "mdd": -0.078786,
+    "worstYear": "2022: -0.054003",
+    "fees": 0,
+    "sold": 0
+  },
+  "classic · none · 25": {
+    "total": 2705581.07,
+    "contributed": 625000,
+    "xirr": 0.100524,
+    "mdd": -0.170142,
+    "worstYear": "2002: -0.065812",
+    "fees": 0,
+    "sold": 0
+  },
+  "classic · contrib · 5": {
+    "total": 175040.13,
+    "contributed": 125000,
+    "xirr": 0.117631,
+    "mdd": -0.055365,
+    "worstYear": "2022: -0.044875",
+    "fees": 0,
+    "sold": 0
+  },
+  "classic · contrib · 15": {
+    "total": 931843.14,
+    "contributed": 375000,
+    "xirr": 0.108232,
+    "mdd": -0.061289,
+    "worstYear": "2022: -0.028254",
+    "fees": 0,
+    "sold": 0
+  },
+  "classic · contrib · 25": {
+    "total": 2631923.6,
+    "contributed": 625000,
+    "xirr": 0.098785,
+    "mdd": -0.182039,
+    "worstYear": "2002: -0.065812",
+    "fees": 0,
+    "sold": 0
+  },
+  "classic · full · 5": {
+    "total": 175360.69,
+    "contributed": 125000,
+    "xirr": 0.118283,
+    "mdd": -0.055365,
+    "worstYear": "2022: -0.044875",
+    "fees": 0,
+    "sold": 1703.43
+  },
+  "classic · full · 15": {
+    "total": 939728.46,
+    "contributed": 375000,
+    "xirr": 0.109188,
+    "mdd": -0.060174,
+    "worstYear": "2022: -0.022774",
+    "fees": 146.92,
+    "sold": 72431.64
+  },
+  "classic · full · 25": {
+    "total": 2557022.62,
+    "contributed": 625000,
+    "xirr": 0.096961,
+    "mdd": -0.182039,
+    "worstYear": "2002: -0.065812",
+    "fees": 1072.66,
+    "sold": 416334.77
+  },
+  "global · none · 5": {
+    "total": 176978.18,
+    "contributed": 125000,
+    "xirr": 0.121556,
+    "mdd": -0.056222,
+    "worstYear": "2022: -0.043243",
+    "fees": 0,
+    "sold": 0
+  },
+  "global · none · 15": {
+    "total": 898047.95,
+    "contributed": 375000,
+    "xirr": 0.104033,
+    "mdd": -0.080297,
+    "worstYear": "2022: -0.043652",
+    "fees": 0,
+    "sold": 0
+  },
+  "global · none · 25": {
+    "total": 2358489.62,
+    "contributed": 625000,
+    "xirr": 0.091834,
+    "mdd": -0.19021,
+    "worstYear": "2008: -0.096264",
+    "fees": 0,
+    "sold": 0
+  },
+  "global · contrib · 5": {
+    "total": 177594.1,
+    "contributed": 125000,
+    "xirr": 0.122795,
+    "mdd": -0.056222,
+    "worstYear": "2022: -0.043243",
+    "fees": 0,
+    "sold": 0
+  },
+  "global · contrib · 15": {
+    "total": 874838.65,
+    "contributed": 375000,
+    "xirr": 0.101049,
+    "mdd": -0.070219,
+    "worstYear": "2022: -0.025156",
+    "fees": 0,
+    "sold": 0
+  },
+  "global · contrib · 25": {
+    "total": 2334286.13,
+    "contributed": 625000,
+    "xirr": 0.091177,
+    "mdd": -0.179562,
+    "worstYear": "2008: -0.088422",
+    "fees": 0,
+    "sold": 0
+  },
+  "global · full · 5": {
+    "total": 177572.07,
+    "contributed": 125000,
+    "xirr": 0.122751,
+    "mdd": -0.056222,
+    "worstYear": "2022: -0.043243",
+    "fees": 0,
+    "sold": 2175.73
+  },
+  "global · full · 15": {
+    "total": 879148.02,
+    "contributed": 375000,
+    "xirr": 0.101609,
+    "mdd": -0.069223,
+    "worstYear": "2022: -0.020847",
+    "fees": 115.89,
+    "sold": 80112.88
+  },
+  "global · full · 25": {
+    "total": 2304597.99,
+    "contributed": 625000,
+    "xirr": 0.090361,
+    "mdd": -0.178836,
+    "worstYear": "2008: -0.086761",
+    "fees": 891.16,
+    "sold": 435719.36
+  },
+  "heavy · none · 5": {
+    "total": 190678.26,
+    "contributed": 125000,
+    "xirr": 0.148266,
+    "mdd": -0.067819,
+    "worstYear": "2022: -0.028137",
+    "fees": 0,
+    "sold": 0
+  },
+  "heavy · none · 15": {
+    "total": 1155399,
+    "contributed": 375000,
+    "xirr": 0.132468,
+    "mdd": -0.078701,
+    "worstYear": "2022: -0.053988",
+    "fees": 0,
+    "sold": 0
+  },
+  "heavy · none · 25": {
+    "total": 3524991.9,
+    "contributed": 625000,
+    "xirr": 0.117034,
+    "mdd": -0.19814,
+    "worstYear": "2004: -0.117896",
+    "fees": 0,
+    "sold": 0
+  },
+  "heavy · contrib · 5": {
+    "total": 193075.7,
+    "contributed": 125000,
+    "xirr": 0.152766,
+    "mdd": -0.067819,
+    "worstYear": "2022: -0.028137",
+    "fees": 0,
+    "sold": 0
+  },
+  "heavy · contrib · 15": {
+    "total": 1124640.57,
+    "contributed": 375000,
+    "xirr": 0.129445,
+    "mdd": -0.078701,
+    "worstYear": "2022: -0.031458",
+    "fees": 0,
+    "sold": 0
+  },
+  "heavy · contrib · 25": {
+    "total": 3737141.72,
+    "contributed": 625000,
+    "xirr": 0.120645,
+    "mdd": -0.217922,
+    "worstYear": "2004: -0.115837",
+    "fees": 0,
+    "sold": 0
+  },
+  "heavy · full · 5": {
+    "total": 193616.44,
+    "contributed": 125000,
+    "xirr": 0.153774,
+    "mdd": -0.067819,
+    "worstYear": "2022: -0.028137",
+    "fees": 0,
+    "sold": 2321.42
+  },
+  "heavy · full · 15": {
+    "total": 1151798.09,
+    "contributed": 375000,
+    "xirr": 0.132119,
+    "mdd": -0.078701,
+    "worstYear": "2022: -0.022655",
+    "fees": 85.58,
+    "sold": 116918.52
+  },
+  "heavy · full · 25": {
+    "total": 3650227.77,
+    "contributed": 625000,
+    "xirr": 0.119193,
+    "mdd": -0.217922,
+    "worstYear": "2004: -0.115837",
+    "fees": 528.55,
+    "sold": 681137.7
+  },
+  "aggressive · none · 5": {
+    "total": 190035.51,
+    "contributed": 125000,
+    "xirr": 0.147051,
+    "mdd": -0.161183,
+    "worstYear": "2022: -0.122373",
+    "fees": 0,
+    "sold": 0
+  },
+  "aggressive · none · 15": {
+    "total": 1401713.77,
+    "contributed": 375000,
+    "xirr": 0.154,
+    "mdd": -0.161183,
+    "worstYear": "2022: -0.122373",
+    "fees": 0,
+    "sold": 0
+  },
+  "aggressive · none · 25": {
+    "total": 4297135.96,
+    "contributed": 625000,
+    "xirr": 0.129227,
+    "mdd": -0.388274,
+    "worstYear": "2002: -0.24488",
+    "fees": 0,
+    "sold": 0
+  },
+  "aggressive · contrib · 5": {
+    "total": 190035.51,
+    "contributed": 125000,
+    "xirr": 0.147051,
+    "mdd": -0.161183,
+    "worstYear": "2022: -0.122373",
+    "fees": 0,
+    "sold": 0
+  },
+  "aggressive · contrib · 15": {
+    "total": 1401713.77,
+    "contributed": 375000,
+    "xirr": 0.154,
+    "mdd": -0.161183,
+    "worstYear": "2022: -0.122373",
+    "fees": 0,
+    "sold": 0
+  },
+  "aggressive · contrib · 25": {
+    "total": 4297135.96,
+    "contributed": 625000,
+    "xirr": 0.129227,
+    "mdd": -0.388274,
+    "worstYear": "2002: -0.24488",
+    "fees": 0,
+    "sold": 0
+  },
+  "aggressive · full · 5": {
+    "total": 190035.51,
+    "contributed": 125000,
+    "xirr": 0.147051,
+    "mdd": -0.161183,
+    "worstYear": "2022: -0.122373",
+    "fees": 0,
+    "sold": 0
+  },
+  "aggressive · full · 15": {
+    "total": 1401713.77,
+    "contributed": 375000,
+    "xirr": 0.154,
+    "mdd": -0.161183,
+    "worstYear": "2022: -0.122373",
+    "fees": 0,
+    "sold": 0
+  },
+  "aggressive · full · 25": {
+    "total": 4297135.96,
+    "contributed": 625000,
+    "xirr": 0.129227,
+    "mdd": -0.388274,
+    "worstYear": "2002: -0.24488",
+    "fees": 0,
+    "sold": 0
+  }
+}

@@ -1,0 +1,218 @@
+{
+  "приблизительно IKZE+IKE · 56 · IKE сразу, IKZE с 65": {
+    "capital": 979404.41,
+    "basis": 375000,
+    "success": 0.046,
+    "p10": 14.43013,
+    "p50": 19.601102,
+    "p90": 28.605821,
+    "taxShare": 0.25173,
+    "costShare": 0,
+    "taxEarly": 277682.62,
+    "zwrotShare": 1,
+    "zwrotAge": 61,
+    "ikeForcedShare": 0,
+    "closeTax": {
+      "ike": 0,
+      "ikze": 0
+    }
+  },
+  "alior-ikze · 56 · IKE сразу, IKZE с 65": {
+    "capital": 1015421.18,
+    "basis": 425862.28,
+    "success": 0.366,
+    "p10": 18.04879,
+    "p50": 28.354889,
+    "p90": 44,
+    "taxShare": 0.040693,
+    "costShare": 0.004922,
+    "taxEarly": 30809.71,
+    "zwrotShare": 0.01,
+    "zwrotAge": 64,
+    "ikeForcedShare": 0,
+    "closeTax": {
+      "ike": 0,
+      "ikze": 0
+    }
+  },
+  "приблизительно IKZE+IKE · 56 · IKE с 60, IKZE с 65": {
+    "capital": 979404.41,
+    "basis": 375000,
+    "success": 0.046,
+    "p10": 14.43013,
+    "p50": 19.601102,
+    "p90": 28.605821,
+    "taxShare": 0.25173,
+    "costShare": 0,
+    "taxEarly": 277682.62,
+    "zwrotShare": 1,
+    "zwrotAge": 61,
+    "ikeForcedShare": 1,
+    "closeTax": {
+      "ike": 0,
+      "ikze": 0
+    }
+  },
+  "alior-ikze · 56 · IKE с 60, IKZE с 65": {
+    "capital": 1015421.18,
+    "basis": 425862.28,
+    "success": 0.366,
+    "p10": 18.04879,
+    "p50": 28.354889,
+    "p90": 44,
+    "taxShare": 0.040693,
+    "costShare": 0.004922,
+    "taxEarly": 30809.71,
+    "zwrotShare": 0.01,
+    "zwrotAge": 64,
+    "ikeForcedShare": 1,
+    "closeTax": {
+      "ike": 0,
+      "ikze": 0
+    }
+  },
+  "приблизительно IKZE+IKE · 56 · IKE закрыть в 58": {
+    "capital": 979404.41,
+    "basis": 375000,
+    "success": 0.039,
+    "p10": 14.290562,
+    "p50": 19.223094,
+    "p90": 27.752689,
+    "taxShare": 0.26087,
+    "costShare": 0,
+    "taxEarly": 285549.87,
+    "zwrotShare": 1,
+    "zwrotAge": 61,
+    "ikeForcedShare": 1,
+    "closeTax": {
+      "ike": 22191.47,
+      "ikze": 0
+    }
+  },
+  "alior-ikze · 56 · IKE закрыть в 58": {
+    "capital": 1015421.18,
+    "basis": 425862.28,
+    "success": 0.202,
+    "p10": 16.527818,
+    "p50": 23.330883,
+    "p90": 44,
+    "taxShare": 0.162463,
+    "costShare": 0.004488,
+    "taxEarly": 127171.01,
+    "zwrotShare": 0.019,
+    "zwrotAge": 64,
+    "ikeForcedShare": 1,
+    "closeTax": {
+      "ike": 98825.19,
+      "ikze": 0
+    }
+  },
+  "приблизительно IKZE+IKE · 56 · IKZE закрыть сразу": {
+    "capital": 979404.41,
+    "basis": 375000,
+    "success": 0.062,
+    "p10": 14.843297,
+    "p50": 20.194336,
+    "p90": 30.230606,
+    "taxShare": 0.209598,
+    "costShare": 0,
+    "taxEarly": 219894.83,
+    "zwrotShare": 0,
+    "zwrotAge": null,
+    "ikeForcedShare": 0,
+    "closeTax": {
+      "ike": 0,
+      "ikze": 198799.44
+    }
+  },
+  "alior-ikze · 56 · IKZE закрыть сразу": {
+    "capital": 1015421.18,
+    "basis": 425862.28,
+    "success": 0.371,
+    "p10": 17.031687,
+    "p50": 27.985023,
+    "p90": 44,
+    "taxShare": 0.062475,
+    "costShare": 0.004036,
+    "taxEarly": 80619.35,
+    "zwrotShare": 0,
+    "zwrotAge": null,
+    "ikeForcedShare": 0,
+    "closeTax": {
+      "ike": 0,
+      "ikze": 53749.88
+    }
+  },
+  "приблизительно IKZE+IKE · 56 · IKZE разом в 65": {
+    "capital": 979404.41,
+    "basis": 375000,
+    "success": 0.046,
+    "p10": 14.43013,
+    "p50": 19.601102,
+    "p90": 28.605821,
+    "taxShare": 0.25173,
+    "costShare": 0,
+    "taxEarly": 277682.62,
+    "zwrotShare": 1,
+    "zwrotAge": 61,
+    "ikeForcedShare": 0,
+    "closeTax": {
+      "ike": 0,
+      "ikze": 0
+    }
+  },
+  "alior-ikze · 56 · IKZE разом в 65": {
+    "capital": 1015421.18,
+    "basis": 425862.28,
+    "success": 0.354,
+    "p10": 17.842227,
+    "p50": 27.914307,
+    "p90": 44,
+    "taxShare": 0.050694,
+    "costShare": 0.004357,
+    "taxEarly": 30809.71,
+    "zwrotShare": 0.01,
+    "zwrotAge": 64,
+    "ikeForcedShare": 0,
+    "closeTax": {
+      "ike": 0,
+      "ikze": 28978.44
+    }
+  },
+  "приблизительно IKZE+IKE · 56 · IKZE частями с 70": {
+    "capital": 979404.41,
+    "basis": 375000,
+    "success": 0.046,
+    "p10": 14.43013,
+    "p50": 19.601102,
+    "p90": 28.605821,
+    "taxShare": 0.25173,
+    "costShare": 0,
+    "taxEarly": 277682.62,
+    "zwrotShare": 1,
+    "zwrotAge": 61,
+    "ikeForcedShare": 0,
+    "closeTax": {
+      "ike": 0,
+      "ikze": 0
+    }
+  },
+  "alior-ikze · 56 · IKZE частями с 70": {
+    "capital": 1015421.18,
+    "basis": 425862.28,
+    "success": 0.351,
+    "p10": 17.843321,
+    "p50": 27.864547,
+    "p90": 44,
+    "taxShare": 0.041552,
+    "costShare": 0.004896,
+    "taxEarly": 30809.71,
+    "zwrotShare": 0.01,
+    "zwrotAge": 64,
+    "ikeForcedShare": 0,
+    "closeTax": {
+      "ike": 0,
+      "ikze": 0
+    }
+  }
+}

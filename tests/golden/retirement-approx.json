@@ -1,0 +1,488 @@
+{
+  "ike · 55 · 4": {
+    "capital": 135388.99,
+    "basis": 100000,
+    "success": 0,
+    "p10": 2.522823,
+    "p50": 2.759998,
+    "p90": 2.917513,
+    "taxShare": 0.05383,
+    "costShare": 0,
+    "taxEarly": 5491.77,
+    "zwrotShare": 0,
+    "zwrotAge": null,
+    "ikeForcedShare": 0,
+    "closeTax": {
+      "ike": 0,
+      "ikze": 0
+    }
+  },
+  "ike · 55 · 15": {
+    "capital": 979404.41,
+    "basis": 375000,
+    "success": 0.336,
+    "p10": 19.202226,
+    "p50": 29.386057,
+    "p90": 45,
+    "taxShare": 0.022844,
+    "costShare": 0,
+    "taxEarly": 34293.41,
+    "zwrotShare": 0,
+    "zwrotAge": null,
+    "ikeForcedShare": 0,
+    "closeTax": {
+      "ike": 0,
+      "ikze": 0
+    }
+  },
+  "ike · 55 · 25": {
+    "capital": 2705581.07,
+    "basis": 625000,
+    "success": 0.998,
+    "p10": 45,
+    "p50": 45,
+    "p90": 45,
+    "taxShare": 0.019384,
+    "costShare": 0,
+    "taxEarly": 42611.39,
+    "zwrotShare": 0,
+    "zwrotAge": null,
+    "ikeForcedShare": 0,
+    "closeTax": {
+      "ike": 0,
+      "ikze": 0
+    }
+  },
+  "ike · 60 · 4": {
+    "capital": 135388.99,
+    "basis": 100000,
+    "success": 0,
+    "p10": 2.522823,
+    "p50": 2.759998,
+    "p90": 2.917513,
+    "taxShare": 0.05383,
+    "costShare": 0,
+    "taxEarly": 5491.77,
+    "zwrotShare": 0,
+    "zwrotAge": null,
+    "ikeForcedShare": 0,
+    "closeTax": {
+      "ike": 0,
+      "ikze": 0
+    }
+  },
+  "ike · 60 · 15": {
+    "capital": 979404.41,
+    "basis": 375000,
+    "success": 0.534,
+    "p10": 20.029199,
+    "p50": 31.049568,
+    "p90": 40,
+    "taxShare": 0,
+    "costShare": 0,
+    "taxEarly": 0,
+    "zwrotShare": 0,
+    "zwrotAge": null,
+    "ikeForcedShare": 0,
+    "closeTax": {
+      "ike": 0,
+      "ikze": 0
+    }
+  },
+  "ike · 60 · 25": {
+    "capital": 2705581.07,
+    "basis": 625000,
+    "success": 1,
+    "p10": 40,
+    "p50": 40,
+    "p90": 40,
+    "taxShare": 0,
+    "costShare": 0,
+    "taxEarly": 0,
+    "zwrotShare": 0,
+    "zwrotAge": null,
+    "ikeForcedShare": 0,
+    "closeTax": {
+      "ike": 0,
+      "ikze": 0
+    }
+  },
+  "ike · 67 · 4": {
+    "capital": 135388.99,
+    "basis": 100000,
+    "success": 0,
+    "p10": 2.522823,
+    "p50": 2.759998,
+    "p90": 2.917513,
+    "taxShare": 0.05383,
+    "costShare": 0,
+    "taxEarly": 0,
+    "zwrotShare": 0,
+    "zwrotAge": null,
+    "ikeForcedShare": 0,
+    "closeTax": {
+      "ike": 0,
+      "ikze": 0
+    }
+  },
+  "ike · 67 · 15": {
+    "capital": 979404.41,
+    "basis": 375000,
+    "success": 0.793,
+    "p10": 20.029199,
+    "p50": 31.049568,
+    "p90": 33,
+    "taxShare": 0,
+    "costShare": 0,
+    "taxEarly": 0,
+    "zwrotShare": 0,
+    "zwrotAge": null,
+    "ikeForcedShare": 0,
+    "closeTax": {
+      "ike": 0,
+      "ikze": 0
+    }
+  },
+  "ike · 67 · 25": {
+    "capital": 2705581.07,
+    "basis": 625000,
+    "success": 1,
+    "p10": 33,
+    "p50": 33,
+    "p90": 33,
+    "taxShare": 0,
+    "costShare": 0,
+    "taxEarly": 0,
+    "zwrotShare": 0,
+    "zwrotAge": null,
+    "ikeForcedShare": 0,
+    "closeTax": {
+      "ike": 0,
+      "ikze": 0
+    }
+  },
+  "ikze · 55 · 4": {
+    "capital": 135388.99,
+    "basis": 100000,
+    "success": 0,
+    "p10": 2.44738,
+    "p50": 2.684309,
+    "p90": 2.826587,
+    "taxShare": 0.095933,
+    "costShare": 0,
+    "taxEarly": 10186.82,
+    "zwrotShare": 1,
+    "zwrotAge": 55,
+    "ikeForcedShare": 0,
+    "closeTax": {
+      "ike": 0,
+      "ikze": 0
+    }
+  },
+  "ikze · 55 · 15": {
+    "capital": 979404.41,
+    "basis": 375000,
+    "success": 0.039,
+    "p10": 14.392074,
+    "p50": 19.440161,
+    "p90": 28.284074,
+    "taxShare": 0.255032,
+    "costShare": 0,
+    "taxEarly": 283310.76,
+    "zwrotShare": 1,
+    "zwrotAge": 60,
+    "ikeForcedShare": 0,
+    "closeTax": {
+      "ike": 0,
+      "ikze": 0
+    }
+  },
+  "ikze · 55 · 25": {
+    "capital": 2705581.07,
+    "basis": 625000,
+    "success": 0.995,
+    "p10": 45,
+    "p50": 45,
+    "p90": 45,
+    "taxShare": 0.086873,
+    "costShare": 0,
+    "taxEarly": 42923.28,
+    "zwrotShare": 0.001,
+    "zwrotAge": 64,
+    "ikeForcedShare": 0,
+    "closeTax": {
+      "ike": 0,
+      "ikze": 0
+    }
+  },
+  "ikze · 60 · 4": {
+    "capital": 135388.99,
+    "basis": 100000,
+    "success": 0,
+    "p10": 2.44738,
+    "p50": 2.684309,
+    "p90": 2.826587,
+    "taxShare": 0.095933,
+    "costShare": 0,
+    "taxEarly": 10186.82,
+    "zwrotShare": 1,
+    "zwrotAge": 60,
+    "ikeForcedShare": 0,
+    "closeTax": {
+      "ike": 0,
+      "ikze": 0
+    }
+  },
+  "ikze · 60 · 15": {
+    "capital": 979404.41,
+    "basis": 375000,
+    "success": 0.41,
+    "p10": 17.818782,
+    "p50": 27.416235,
+    "p90": 40,
+    "taxShare": 0.082167,
+    "costShare": 0,
+    "taxEarly": 7692.52,
+    "zwrotShare": 0.05,
+    "zwrotAge": 64,
+    "ikeForcedShare": 0,
+    "closeTax": {
+      "ike": 0,
+      "ikze": 0
+    }
+  },
+  "ikze · 60 · 25": {
+    "capital": 2705581.07,
+    "basis": 625000,
+    "success": 0.999,
+    "p10": 40,
+    "p50": 40,
+    "p90": 40,
+    "taxShare": 0.070794,
+    "costShare": 0,
+    "taxEarly": 0,
+    "zwrotShare": 0,
+    "zwrotAge": null,
+    "ikeForcedShare": 0,
+    "closeTax": {
+      "ike": 0,
+      "ikze": 0
+    }
+  },
+  "ikze · 67 · 4": {
+    "capital": 135388.99,
+    "basis": 100000,
+    "success": 0,
+    "p10": 2.44738,
+    "p50": 2.684309,
+    "p90": 2.826587,
+    "taxShare": 0.095933,
+    "costShare": 0,
+    "taxEarly": 0,
+    "zwrotShare": 1,
+    "zwrotAge": 67,
+    "ikeForcedShare": 0,
+    "closeTax": {
+      "ike": 0,
+      "ikze": 0
+    }
+  },
+  "ikze · 67 · 15": {
+    "capital": 979404.41,
+    "basis": 375000,
+    "success": 0.688,
+    "p10": 18.314754,
+    "p50": 27.415631,
+    "p90": 33,
+    "taxShare": 0.072234,
+    "costShare": 0,
+    "taxEarly": 0,
+    "zwrotShare": 0,
+    "zwrotAge": null,
+    "ikeForcedShare": 0,
+    "closeTax": {
+      "ike": 0,
+      "ikze": 0
+    }
+  },
+  "ikze · 67 · 25": {
+    "capital": 2705581.07,
+    "basis": 625000,
+    "success": 1,
+    "p10": 33,
+    "p50": 33,
+    "p90": 33,
+    "taxShare": 0.073715,
+    "costShare": 0,
+    "taxEarly": 0,
+    "zwrotShare": 0,
+    "zwrotAge": null,
+    "ikeForcedShare": 0,
+    "closeTax": {
+      "ike": 0,
+      "ikze": 0
+    }
+  },
+  "taxable · 55 · 4": {
+    "capital": 135388.99,
+    "basis": 100000,
+    "success": 0,
+    "p10": 2.522823,
+    "p50": 2.759998,
+    "p90": 2.917513,
+    "taxShare": 0.05383,
+    "costShare": 0,
+    "taxEarly": 5491.77,
+    "zwrotShare": 0,
+    "zwrotAge": null,
+    "ikeForcedShare": 0,
+    "closeTax": {
+      "ike": 0,
+      "ikze": 0
+    }
+  },
+  "taxable · 55 · 15": {
+    "capital": 979404.41,
+    "basis": 375000,
+    "success": 0.18,
+    "p10": 16.911108,
+    "p50": 24.153436,
+    "p90": 41.036203,
+    "taxShare": 0.154757,
+    "costShare": 0,
+    "taxEarly": 73905.59,
+    "zwrotShare": 0,
+    "zwrotAge": null,
+    "ikeForcedShare": 0,
+    "closeTax": {
+      "ike": 0,
+      "ikze": 0
+    }
+  },
+  "taxable · 55 · 25": {
+    "capital": 2705581.07,
+    "basis": 625000,
+    "success": 0.992,
+    "p10": 45,
+    "p50": 45,
+    "p90": 45,
+    "taxShare": 0.174237,
+    "costShare": 0,
+    "taxEarly": 88599.54,
+    "zwrotShare": 0,
+    "zwrotAge": null,
+    "ikeForcedShare": 0,
+    "closeTax": {
+      "ike": 0,
+      "ikze": 0
+    }
+  },
+  "taxable · 60 · 4": {
+    "capital": 135388.99,
+    "basis": 100000,
+    "success": 0,
+    "p10": 2.522823,
+    "p50": 2.759998,
+    "p90": 2.917513,
+    "taxShare": 0.05383,
+    "costShare": 0,
+    "taxEarly": 5491.77,
+    "zwrotShare": 0,
+    "zwrotAge": null,
+    "ikeForcedShare": 0,
+    "closeTax": {
+      "ike": 0,
+      "ikze": 0
+    }
+  },
+  "taxable · 60 · 15": {
+    "capital": 979404.41,
+    "basis": 375000,
+    "success": 0.263,
+    "p10": 16.911108,
+    "p50": 24.153436,
+    "p90": 40,
+    "taxShare": 0.1542,
+    "costShare": 0,
+    "taxEarly": 34293.41,
+    "zwrotShare": 0,
+    "zwrotAge": null,
+    "ikeForcedShare": 0,
+    "closeTax": {
+      "ike": 0,
+      "ikze": 0
+    }
+  },
+  "taxable · 60 · 25": {
+    "capital": 2705581.07,
+    "basis": 625000,
+    "success": 0.998,
+    "p10": 40,
+    "p50": 40,
+    "p90": 40,
+    "taxShare": 0.172736,
+    "costShare": 0,
+    "taxEarly": 42611.39,
+    "zwrotShare": 0,
+    "zwrotAge": null,
+    "ikeForcedShare": 0,
+    "closeTax": {
+      "ike": 0,
+      "ikze": 0
+    }
+  },
+  "taxable · 67 · 4": {
+    "capital": 135388.99,
+    "basis": 100000,
+    "success": 0,
+    "p10": 2.522823,
+    "p50": 2.759998,
+    "p90": 2.917513,
+    "taxShare": 0.05383,
+    "costShare": 0,
+    "taxEarly": 0,
+    "zwrotShare": 0,
+    "zwrotAge": null,
+    "ikeForcedShare": 0,
+    "closeTax": {
+      "ike": 0,
+      "ikze": 0
+    }
+  },
+  "taxable · 67 · 15": {
+    "capital": 979404.41,
+    "basis": 375000,
+    "success": 0.561,
+    "p10": 16.911108,
+    "p50": 24.153436,
+    "p90": 33,
+    "taxShare": 0.152853,
+    "costShare": 0,
+    "taxEarly": 0,
+    "zwrotShare": 0,
+    "zwrotAge": null,
+    "ikeForcedShare": 0,
+    "closeTax": {
+      "ike": 0,
+      "ikze": 0
+    }
+  },
+  "taxable · 67 · 25": {
+    "capital": 2705581.07,
+    "basis": 625000,
+    "success": 1,
+    "p10": 33,
+    "p50": 33,
+    "p90": 33,
+    "taxShare": 0.170182,
+    "costShare": 0,
+    "taxEarly": 0,
+    "zwrotShare": 0,
+    "zwrotAge": null,
+    "ikeForcedShare": 0,
+    "closeTax": {
+      "ike": 0,
+      "ikze": 0
+    }
+  }
+}

@@ -1,6 +1,6 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "portfel", "runtimeExecutable": "npx", "runtimeArgs": ["vite", "--port", "5178", "--strictPort"], "port": 5178 }
+    { "name": "portfel", "runtimeExecutable": "bunx", "runtimeArgs": ["vite", "--port", "5178", "--strictPort"], "port": 5178 }
   ]
 }

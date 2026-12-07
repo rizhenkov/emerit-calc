@@ -1,0 +1,218 @@
+{
+  "superike · 55": {
+    "capital": 947894.59,
+    "basis": 404730.62,
+    "success": 0.798,
+    "p10": 27.702792,
+    "p50": 45,
+    "p90": 45,
+    "taxShare": 0.025462,
+    "costShare": 0.012335,
+    "taxEarly": 32015.67,
+    "zwrotShare": 0,
+    "zwrotAge": null,
+    "ikeForcedShare": 0,
+    "closeTax": {
+      "ike": 0,
+      "ikze": 0
+    }
+  },
+  "superike · 62": {
+    "capital": 947894.59,
+    "basis": 404730.62,
+    "success": 0.972,
+    "p10": 38,
+    "p50": 38,
+    "p90": 38,
+    "taxShare": 0,
+    "costShare": 0.016064,
+    "taxEarly": 0,
+    "zwrotShare": 0,
+    "zwrotAge": null,
+    "ikeForcedShare": 0,
+    "closeTax": {
+      "ike": 0,
+      "ikze": 0
+    }
+  },
+  "alior-ikze · 55": {
+    "capital": 1015421.18,
+    "basis": 425862.28,
+    "success": 0.771,
+    "p10": 26.966817,
+    "p50": 45,
+    "p90": 45,
+    "taxShare": 0.051822,
+    "costShare": 0.005303,
+    "taxEarly": 39674.9,
+    "zwrotShare": 0.023,
+    "zwrotAge": 64,
+    "ikeForcedShare": 0,
+    "closeTax": {
+      "ike": 0,
+      "ikze": 0
+    }
+  },
+  "alior-ikze · 62": {
+    "capital": 1015421.18,
+    "basis": 425862.28,
+    "success": 0.98,
+    "p10": 38,
+    "p50": 38,
+    "p90": 38,
+    "taxShare": 0.020954,
+    "costShare": 0.005673,
+    "taxEarly": 2,
+    "zwrotShare": 0,
+    "zwrotAge": null,
+    "ikeForcedShare": 0,
+    "closeTax": {
+      "ike": 0,
+      "ikze": 0
+    }
+  },
+  "superike-ikze · 55": {
+    "capital": 1036548.65,
+    "basis": 435131.79,
+    "success": 0.538,
+    "p10": 18.125464,
+    "p50": 37.581034,
+    "p90": 45,
+    "taxShare": 0.26848,
+    "costShare": 0.004643,
+    "taxEarly": 306979.06,
+    "zwrotShare": 1,
+    "zwrotAge": 60,
+    "ikeForcedShare": 0,
+    "closeTax": {
+      "ike": 0,
+      "ikze": 0
+    }
+  },
+  "superike-ikze · 62": {
+    "capital": 1036548.65,
+    "basis": 435131.79,
+    "success": 0.96,
+    "p10": 35.356201,
+    "p50": 38,
+    "p90": 38,
+    "taxShare": 0.076874,
+    "costShare": 0.009121,
+    "taxEarly": 7.85,
+    "zwrotShare": 0,
+    "zwrotAge": null,
+    "ikeForcedShare": 0,
+    "closeTax": {
+      "ike": 0,
+      "ikze": 0
+    }
+  },
+  "alior-oki · 55": {
+    "capital": 958656.05,
+    "basis": 398536.19,
+    "success": 0.728,
+    "p10": 24.570945,
+    "p50": 45,
+    "p90": 45,
+    "taxShare": 0.023217,
+    "costShare": 0.033861,
+    "taxEarly": 29094.69,
+    "zwrotShare": 0,
+    "zwrotAge": null,
+    "ikeForcedShare": 0,
+    "closeTax": {
+      "ike": 0,
+      "ikze": 0
+    }
+  },
+  "alior-oki · 62": {
+    "capital": 958656.05,
+    "basis": 398536.19,
+    "success": 0.964,
+    "p10": 35.239536,
+    "p50": 38,
+    "p90": 38,
+    "taxShare": 0,
+    "costShare": 0.049409,
+    "taxEarly": 0,
+    "zwrotShare": 0,
+    "zwrotAge": null,
+    "ikeForcedShare": 0,
+    "closeTax": {
+      "ike": 0,
+      "ikze": 0
+    }
+  },
+  "alior-taxable · 55": {
+    "capital": 967067.78,
+    "basis": 400948.32,
+    "success": 0.74,
+    "p10": 24.630783,
+    "p50": 45,
+    "p90": 45,
+    "taxShare": 0.044757,
+    "costShare": 0.003919,
+    "taxEarly": 38280.94,
+    "zwrotShare": 0,
+    "zwrotAge": null,
+    "ikeForcedShare": 0,
+    "closeTax": {
+      "ike": 0,
+      "ikze": 0
+    }
+  },
+  "alior-taxable · 62": {
+    "capital": 967067.78,
+    "basis": 400948.32,
+    "success": 0.964,
+    "p10": 35.56412,
+    "p50": 38,
+    "p90": 38,
+    "taxShare": 0.023782,
+    "costShare": 0.003859,
+    "taxEarly": 2042.69,
+    "zwrotShare": 0,
+    "zwrotAge": null,
+    "ikeForcedShare": 0,
+    "closeTax": {
+      "ike": 0,
+      "ikze": 0
+    }
+  },
+  "taxable · 55": {
+    "capital": 967067.78,
+    "basis": 400948.32,
+    "success": 0.637,
+    "p10": 22.098614,
+    "p50": 45,
+    "p90": 45,
+    "taxShare": 0.152642,
+    "costShare": 0.003963,
+    "taxEarly": 71201.02,
+    "zwrotShare": 0,
+    "zwrotAge": null,
+    "ikeForcedShare": 0,
+    "closeTax": {
+      "ike": 0,
+      "ikze": 0
+    }
+  },
+  "taxable · 62": {
+    "capital": 967067.78,
+    "basis": 400948.32,
+    "success": 0.939,
+    "p10": 30.764132,
+    "p50": 38,
+    "p90": 38,
+    "taxShare": 0.153874,
+    "costShare": 0.003932,
+    "taxEarly": 19020.7,
+    "zwrotShare": 0,
+    "zwrotAge": null,
+    "ikeForcedShare": 0,
+    "closeTax": {
+      "ike": 0,
+      "ikze": 0
+    }
+  }
+}

@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect } from 'bun:test'
 import { simulate, contribOf, portfolioXirr, DEFAULT_WEIGHTS, MODES, MAX_YEARS } from '../src/model/portfolio.js'
 import { simulateStructure } from '../src/model/accounts.js'
 import { STRUCTURES, LIMITS_2027 } from '../src/data/accounts.js'
@@ -6,7 +6,7 @@ import { lostDecade, applyShock, SHOCKS } from '../src/model/stress.js'
 import { runRetirement, safeMonthly } from '../src/model/retirement.js'
 import { retirementParams } from '../src/model/retirementParams.js'
 import { RETIRE_DEFAULTS } from '../src/state/plan.js'
-import { zl, frac, last } from './helpers.js'
+import { zl, frac, last, matchGolden } from './helpers.js'
 
 // Свои суммы взносов (поля «Сколько вкладываете» на шаге «Портфель») должны доходить до всех расчётов
 const superike = STRUCTURES.find((s) => s.key === 'superike')
@@ -72,6 +72,6 @@ describe('эталоны для своих сумм', () => {
       const r = runRetirement(p)
       out[`пенсия · ${name}`] = { capital: zl(p.capital), success: frac(r.success), taxShare: frac(r.taxShare), zwrotShare: frac(r.zwrotShare), safe: zl(safeMonthly(p)) }
     }
-    expect(out).toMatchSnapshot()
+    matchGolden('custom-contributions', out)
   })
 })

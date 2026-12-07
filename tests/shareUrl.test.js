@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach } from 'bun:test'
 import { encodePlan, applyPlanFromUrl } from '../src/state/shareUrl.js'
 import { weights, mode, savedYears, retire, taxOpts, accountChoice, RETIRE_DEFAULTS } from '../src/state/plan.js'
 import { DEFAULT_WEIGHTS } from '../src/model/portfolio.js'

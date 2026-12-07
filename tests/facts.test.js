@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect } from 'bun:test'
 import { skalaTax, SKALA, ikzeRefund } from '../src/data/accounts.js'
 import { edoRate } from '../src/data/edo.js'
 import {

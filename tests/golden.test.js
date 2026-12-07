@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect } from 'bun:test'
 import {
   simulate,
   portfolioXirr,
@@ -16,12 +16,12 @@ import { SHOCKS, applyShock, lostDecade } from '../src/model/stress.js'
 import { runRetirement, safeMonthly } from '../src/model/retirement.js'
 import { retirementParams } from '../src/model/retirementParams.js'
 import { RETIRE_DEFAULTS } from '../src/state/plan.js'
-import { zl, frac, last } from './helpers.js'
+import { zl, frac, last, matchGolden } from './helpers.js'
 
 /*
  * Эталонные цифры (регрессия): снимок того, что модель считает сейчас.
- * Упал тест — цифры изменились. Если изменение намеренное, обновите эталон: npx vitest run -u
- * и проверьте diff снимка в __snapshots__ глазами.
+ * Упал тест — цифры изменились. Если изменение намеренное, обновите эталоны: bun run test:update
+ * и проверьте diff в tests/golden глазами.
  */
 const YEARS = [5, 15, MAX_YEARS]
 const TAXES = { 'ryczałt 12%': { regime: 'ryczalt', rate: 0.12 }, 'skala 150 тыс.': { regime: 'skala', income: 150000 } }
@@ -44,10 +44,10 @@ describe('портфель: пресеты × режимы × периоды', (
             sold: zl(s.totalSold),
           }
         }
-    expect(out).toMatchSnapshot()
+    matchGolden('portfolio-presets', out)
   })
   it('взносы в сегодняшних злотых', () => {
-    expect(Object.fromEntries(YEARS.map((y) => [y, zl(last(inflationAdjustedContributions(y)))]))).toMatchSnapshot()
+    matchGolden('portfolio-real-contributions', Object.fromEntries(YEARS.map((y) => [y, zl(last(inflationAdjustedContributions(y)))])))
   })
 })
 
@@ -69,7 +69,7 @@ describe('«Где держать»: структуры × налог × пер�
             pots: r.pots.map((p) => `${p.id}: ${zl(p.value)} / ${zl(p.basis)}`),
           }
         }
-    expect(out).toMatchSnapshot()
+    matchGolden('accounts-structures', out)
   })
 })
 
@@ -84,7 +84,7 @@ describe('стресс-тест', () => {
           lostDecade: Object.fromEntries(Object.entries(lostDecade(s)).map(([k, v]) => [k, Math.abs(v) < 2 ? frac(v) : zl(v)])),
         }
       }
-    expect(out).toMatchSnapshot()
+    matchGolden('stress', out)
   })
 })
 
@@ -113,13 +113,13 @@ describe('пенсия', () => {
     for (const wrapper of ['ike', 'ikze', 'taxable'])
       for (const age of [55, 60, 67])
         for (const years of [4, 15, MAX_YEARS]) out[`${wrapper} · ${age} · ${years}`] = run({ wrapper, age }, { years })
-    expect(out).toMatchSnapshot()
+    matchGolden('retirement-approx', out)
   })
   it('точные счета из «Где держать»', () => {
     const out = {}
     for (const st of STRUCTURES)
       for (const age of [55, 62]) out[`${st.key} · ${age}`] = run({ age, zus: 2000 }, { structure: st })
-    expect(out).toMatchSnapshot()
+    matchGolden('retirement-structures', out)
   })
   it('стратегии снятия IKE / IKZE', () => {
     const plans = {
@@ -135,7 +135,7 @@ describe('пенсия', () => {
       out[`приблизительно IKZE+IKE · 56 · ${name}`] = run({ wrapper: 'ikze', age: 56, ...plan })
       out[`alior-ikze · 56 · ${name}`] = run({ age: 56, ...plan }, { structure: byKey('alior-ikze') })
     }
-    expect(out).toMatchSnapshot()
+    matchGolden('retirement-strategies', out)
   })
   it('безопасная сумма в месяц', () => {
     const cases = {
@@ -157,6 +157,6 @@ describe('пенсия', () => {
       })
       out[name] = zl(safeMonthly(p))
     }
-    expect(out).toMatchSnapshot()
+    matchGolden('retirement-safe-monthly', out)
   })
 })

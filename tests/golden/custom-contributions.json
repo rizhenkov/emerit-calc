@@ -1,0 +1,224 @@
+{
+  "портфель · 0 + 60 тыс. · none": {
+    "total": 2057391.42,
+    "xirr": 0.114265,
+    "fees": 0
+  },
+  "портфель · 0 + 60 тыс. · contrib": {
+    "total": 1976340.27,
+    "xirr": 0.109343,
+    "fees": 0
+  },
+  "портфель · 0 + 60 тыс. · full": {
+    "total": 1992282.45,
+    "xirr": 0.110328,
+    "fees": 270.41
+  },
+  "стресс · 0 + 60 тыс.": {
+    "shocks": {
+      "pln": -0.148245,
+      "gold": -0.042637,
+      "global": -0.190143,
+      "usa": -0.182165,
+      "combo": -0.316621
+    },
+    "lostDecadeFinal": 3069178.68
+  },
+  "счета · 0 + 60 тыс. · superike": {
+    "net": 1891248.26,
+    "tax": 111721.76,
+    "costs": 16529.24,
+    "ikeOverflow": 415764.14,
+    "edoOverflow": 0
+  },
+  "счета · 0 + 60 тыс. · alior-ikze": {
+    "net": 2009076.14,
+    "tax": 85556.55,
+    "costs": 15354,
+    "ikeOverflow": 98365.6,
+    "edoOverflow": 93669.47
+  },
+  "счета · 0 + 60 тыс. · superike-ikze": {
+    "net": 1957221.89,
+    "tax": 117180.44,
+    "costs": 16886.1,
+    "ikeOverflow": 190520.55,
+    "edoOverflow": 0
+  },
+  "счета · 0 + 60 тыс. · alior-oki": {
+    "net": 1962597.92,
+    "tax": 52810.34,
+    "costs": 19600.03,
+    "ikeOverflow": 70512.69,
+    "edoOverflow": 0
+  },
+  "счета · 0 + 60 тыс. · alior-taxable": {
+    "net": 1961298.44,
+    "tax": 66205.62,
+    "costs": 19624.35,
+    "ikeOverflow": 82614,
+    "edoOverflow": 0
+  },
+  "счета · 0 + 60 тыс. · taxable": {
+    "net": 1803463.67,
+    "tax": 225997.65,
+    "costs": 18951.64,
+    "ikeOverflow": 0,
+    "edoOverflow": 0
+  },
+  "пенсия · 0 + 60 тыс.": {
+    "capital": 2057391.42,
+    "success": 0.99,
+    "taxShare": 0.063207,
+    "zwrotShare": 0,
+    "safe": 5724.08
+  },
+  "портфель · 100 тыс. + 10 тыс. · none": {
+    "total": 831530.51,
+    "xirr": 0.112825,
+    "fees": 0
+  },
+  "портфель · 100 тыс. + 10 тыс. · contrib": {
+    "total": 778616.01,
+    "xirr": 0.106989,
+    "fees": 0
+  },
+  "портфель · 100 тыс. + 10 тыс. · full": {
+    "total": 770389.36,
+    "xirr": 0.106046,
+    "fees": 252.89
+  },
+  "стресс · 100 тыс. + 10 тыс.": {
+    "shocks": {
+      "pln": -0.157425,
+      "gold": -0.03108,
+      "global": -0.22499,
+      "usa": -0.203937,
+      "combo": -0.333335
+    },
+    "lostDecadeFinal": 1055678.37
+  },
+  "счета · 100 тыс. + 10 тыс. · superike": {
+    "net": 759089.88,
+    "tax": 50794.08,
+    "costs": 5787.08,
+    "ikeOverflow": 69901,
+    "edoOverflow": 0
+  },
+  "счета · 100 тыс. + 10 тыс. · alior-ikze": {
+    "net": 794785.45,
+    "tax": 50006.55,
+    "costs": 6279.68,
+    "ikeOverflow": 29901,
+    "edoOverflow": 21940.6
+  },
+  "счета · 100 тыс. + 10 тыс. · superike-ikze": {
+    "net": 777174.16,
+    "tax": 72931.08,
+    "costs": 6955.41,
+    "ikeOverflow": 51841.6,
+    "edoOverflow": 0
+  },
+  "счета · 100 тыс. + 10 тыс. · alior-oki": {
+    "net": 773401.74,
+    "tax": 40569.77,
+    "costs": 7018.55,
+    "ikeOverflow": 29901,
+    "edoOverflow": 0
+  },
+  "счета · 100 тыс. + 10 тыс. · alior-taxable": {
+    "net": 772456.14,
+    "tax": 46417.74,
+    "costs": 7017.95,
+    "ikeOverflow": 29901,
+    "edoOverflow": 0
+  },
+  "счета · 100 тыс. + 10 тыс. · taxable": {
+    "net": 708887.85,
+    "tax": 109986.04,
+    "costs": 7017.95,
+    "ikeOverflow": 0,
+    "edoOverflow": 0
+  },
+  "пенсия · 100 тыс. + 10 тыс.": {
+    "capital": 831530.51,
+    "success": 0.145,
+    "taxShare": 0.105871,
+    "zwrotShare": 0.106,
+    "safe": 2214.64
+  },
+  "портфель · 200 тыс. + 0 · none": {
+    "total": 977263.88,
+    "xirr": 0.112215,
+    "fees": 0
+  },
+  "портфель · 200 тыс. + 0 · contrib": {
+    "total": 977263.88,
+    "xirr": 0.112215,
+    "fees": 0
+  },
+  "портфель · 200 тыс. + 0 · full": {
+    "total": 977263.88,
+    "xirr": 0.112215,
+    "fees": 0
+  },
+  "стресс · 200 тыс. + 0": {
+    "shocks": {
+      "pln": -0.163868,
+      "gold": -0.022969,
+      "global": -0.249444,
+      "usa": -0.219215,
+      "combo": -0.345064
+    },
+    "lostDecadeFinal": 1088297.17
+  },
+  "счета · 200 тыс. + 0 · superike": {
+    "net": 839040.7,
+    "tax": 123459.82,
+    "costs": 7323.86,
+    "ikeOverflow": 169901,
+    "edoOverflow": 0
+  },
+  "счета · 200 тыс. + 0 · alior-ikze": {
+    "net": 853901.66,
+    "tax": 113296.5,
+    "costs": 7144.91,
+    "ikeOverflow": 89901,
+    "edoOverflow": 61940.6
+  },
+  "счета · 200 тыс. + 0 · superike-ikze": {
+    "net": 847695.34,
+    "tax": 117152.24,
+    "costs": 7334.68,
+    "ikeOverflow": 151841.6,
+    "edoOverflow": 0
+  },
+  "счета · 200 тыс. + 0 · alior-oki": {
+    "net": 860579.3,
+    "tax": 107682.67,
+    "costs": 6646.88,
+    "ikeOverflow": 89901,
+    "edoOverflow": 0
+  },
+  "счета · 200 тыс. + 0 · alior-taxable": {
+    "net": 851701.45,
+    "tax": 113201.06,
+    "costs": 6476.62,
+    "ikeOverflow": 89901,
+    "edoOverflow": 0
+  },
+  "счета · 200 тыс. + 0 · taxable": {
+    "net": 819571.03,
+    "tax": 145331.48,
+    "costs": 6476.62,
+    "ikeOverflow": 0,
+    "edoOverflow": 0
+  },
+  "пенсия · 200 тыс. + 0": {
+    "capital": 977263.88,
+    "success": 0.288,
+    "taxShare": 0.137552,
+    "zwrotShare": 0,
+    "safe": 2495.28
+  }
+}

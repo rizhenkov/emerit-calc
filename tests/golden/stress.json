@@ -1,0 +1,226 @@
+{
+  "safe · 15": {
+    "shocks": {
+      "pln": 0,
+      "gold": 0,
+      "global": 0,
+      "usa": 0,
+      "combo": 0
+    },
+    "lostDecade": {
+      "start": 609757.61,
+      "added": 250000,
+      "final": 1323400.57,
+      "real": 984734.31,
+      "realChange": 0.145363
+    }
+  },
+  "safe · 25": {
+    "shocks": {
+      "pln": 0,
+      "gold": 0,
+      "global": 0,
+      "usa": 0,
+      "combo": 0
+    },
+    "lostDecade": {
+      "start": 1386870.88,
+      "added": 250000,
+      "final": 2589236.2,
+      "real": 1926634.9,
+      "realChange": 0.177023
+    }
+  },
+  "careful · 15": {
+    "shocks": {
+      "pln": -0.096767,
+      "gold": -0.043455,
+      "global": -0.098727,
+      "usa": -0.121371,
+      "combo": -0.220699
+    },
+    "lostDecade": {
+      "start": 815112.32,
+      "added": 250000,
+      "final": 1385025.97,
+      "real": 1030589.4,
+      "realChange": -0.032412
+    }
+  },
+  "careful · 25": {
+    "shocks": {
+      "pln": -0.111742,
+      "gold": -0.05137,
+      "global": -0.112073,
+      "usa": -0.139439,
+      "combo": -0.255223
+    },
+    "lostDecade": {
+      "start": 2168514.83,
+      "added": 250000,
+      "final": 3075646.9,
+      "real": 2288570.14,
+      "realChange": -0.053729
+    }
+  },
+  "moderate · 15": {
+    "shocks": {
+      "pln": -0.135026,
+      "gold": -0.041938,
+      "global": -0.168146,
+      "usa": -0.174983,
+      "combo": -0.297807
+    },
+    "lostDecade": {
+      "start": 938457.06,
+      "added": 250000,
+      "final": 1420278.54,
+      "real": 1056820.62,
+      "realChange": -0.110762
+    }
+  },
+  "moderate · 25": {
+    "shocks": {
+      "pln": -0.146635,
+      "gold": -0.047626,
+      "global": -0.179219,
+      "usa": -0.18966,
+      "combo": -0.324744
+    },
+    "lostDecade": {
+      "start": 2598856.25,
+      "added": 250000,
+      "final": 3325038.91,
+      "real": 2474141.22,
+      "realChange": -0.131532
+    }
+  },
+  "classic · 15": {
+    "shocks": {
+      "pln": -0.150194,
+      "gold": -0.040184,
+      "global": -0.197539,
+      "usa": -0.186786,
+      "combo": -0.320168
+    },
+    "lostDecade": {
+      "start": 979404.41,
+      "added": 250000,
+      "final": 1414861.6,
+      "real": 1052789.9,
+      "realChange": -0.143659
+    }
+  },
+  "classic · 25": {
+    "shocks": {
+      "pln": -0.158992,
+      "gold": -0.045748,
+      "global": -0.203897,
+      "usa": -0.197468,
+      "combo": -0.341212
+    },
+    "lostDecade": {
+      "start": 2705581.07,
+      "added": 250000,
+      "final": 3336527.2,
+      "real": 2482689.59,
+      "realChange": -0.159999
+    }
+  },
+  "global · 15": {
+    "shocks": {
+      "pln": -0.135826,
+      "gold": -0.043825,
+      "global": -0.196047,
+      "usa": -0.138213,
+      "combo": -0.273236
+    },
+    "lostDecade": {
+      "start": 898047.95,
+      "added": 250000,
+      "final": 1333505.14,
+      "real": 992253.06,
+      "realChange": -0.135704
+    }
+  },
+  "global · 25": {
+    "shocks": {
+      "pln": -0.144585,
+      "gold": -0.05248,
+      "global": -0.192861,
+      "usa": -0.1475,
+      "combo": -0.295165
+    },
+    "lostDecade": {
+      "start": 2358489.62,
+      "added": 250000,
+      "final": 2989435.75,
+      "real": 2224420.95,
+      "realChange": -0.147238
+    }
+  },
+  "heavy · 15": {
+    "shocks": {
+      "pln": -0.189445,
+      "gold": -0.136253,
+      "global": -0.110118,
+      "usa": -0.201774,
+      "combo": -0.44403
+    },
+    "lostDecade": {
+      "start": 1155399,
+      "added": 250000,
+      "final": 1451763.29,
+      "real": 1080248.23,
+      "realChange": -0.231358
+    }
+  },
+  "heavy · 25": {
+    "shocks": {
+      "pln": -0.192131,
+      "gold": -0.140453,
+      "global": -0.107994,
+      "usa": -0.202948,
+      "combo": -0.450779
+    },
+    "lostDecade": {
+      "start": 3524991.9,
+      "added": 250000,
+      "final": 3870228.44,
+      "real": 2879813.43,
+      "realChange": -0.237134
+    }
+  },
+  "aggressive · 15": {
+    "shocks": {
+      "pln": -0.2,
+      "gold": 0,
+      "global": -0.35,
+      "usa": -0.32,
+      "combo": -0.44
+    },
+    "lostDecade": {
+      "start": 1401713.77,
+      "added": 250000,
+      "final": 1651713.77,
+      "real": 1229030.17,
+      "realChange": -0.255906
+    }
+  },
+  "aggressive · 25": {
+    "shocks": {
+      "pln": -0.2,
+      "gold": 0,
+      "global": -0.35,
+      "usa": -0.32,
+      "combo": -0.44
+    },
+    "lostDecade": {
+      "start": 4297135.96,
+      "added": 250000,
+      "final": 4547135.96,
+      "real": 3383496.2,
+      "realChange": -0.255906
+    }
+  }
+}

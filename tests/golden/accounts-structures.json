@@ -1,0 +1,318 @@
+{
+  "superike · ryczałt 12% · 15": {
+    "net": 945142.91,
+    "gross": 948171.98,
+    "tax": 0,
+    "costs": 6111.1,
+    "refunds": 0,
+    "ikeOverflow": 0,
+    "edoOverflow": 0,
+    "pots": [
+      "pko-ike: 947894.59 / 404730.62"
+    ]
+  },
+  "superike · ryczałt 12% · 25": {
+    "net": 2696538.64,
+    "gross": 2705503.36,
+    "tax": 0,
+    "costs": 16722.31,
+    "refunds": 0,
+    "ikeOverflow": 0,
+    "edoOverflow": 0,
+    "pots": [
+      "pko-ike: 2704943.91 / 774804.99"
+    ]
+  },
+  "superike · skala 150 тыс. · 15": {
+    "net": 945142.91,
+    "gross": 948171.98,
+    "tax": 0,
+    "costs": 6111.1,
+    "refunds": 0,
+    "ikeOverflow": 0,
+    "edoOverflow": 0,
+    "pots": [
+      "pko-ike: 947894.59 / 404730.62"
+    ]
+  },
+  "superike · skala 150 тыс. · 25": {
+    "net": 2696538.64,
+    "gross": 2705503.36,
+    "tax": 0,
+    "costs": 16722.31,
+    "refunds": 0,
+    "ikeOverflow": 0,
+    "edoOverflow": 0,
+    "pots": [
+      "pko-ike: 2704943.91 / 774804.99"
+    ]
+  },
+  "alior-ikze · ryczałt 12% · 15": {
+    "net": 986267.64,
+    "gross": 1014238.04,
+    "tax": 25429.84,
+    "costs": 6268.73,
+    "refunds": 18787.74,
+    "ikeOverflow": 0,
+    "edoOverflow": 0,
+    "pots": [
+      "edo-ikze: 254298.38 / 189832.39",
+      "alior-ike: 759939.66 / 234846.76",
+      "cash: 1183.14 / 1183.14"
+    ]
+  },
+  "alior-ikze · ryczałt 12% · 25": {
+    "net": 2736908.08,
+    "gross": 2804519.73,
+    "tax": 57889.21,
+    "costs": 15194.72,
+    "refunds": 31352.45,
+    "ikeOverflow": 0,
+    "edoOverflow": 0,
+    "pots": [
+      "edo-ikze: 578892.12 / 424624.72",
+      "alior-ike: 2225627.61 / 391905.59",
+      "cash: 1183.14 / 1183.14"
+    ]
+  },
+  "alior-ikze · skala 150 тыс. · 15": {
+    "net": 1066292.77,
+    "gross": 1094247.31,
+    "tax": 27526.15,
+    "costs": 6597.84,
+    "refunds": 54344.52,
+    "ikeOverflow": 0,
+    "edoOverflow": 0,
+    "pots": [
+      "edo-ikze: 275261.54 / 205543.58",
+      "alior-ike: 818985.76 / 254739.92",
+      "cash: 3584.65 / 3584.65"
+    ]
+  },
+  "alior-ikze · skala 150 тыс. · 25": {
+    "net": 2971094.19,
+    "gross": 3042110.68,
+    "tax": 62770.55,
+    "costs": 16188.33,
+    "refunds": 90924.33,
+    "ikeOverflow": 0,
+    "edoOverflow": 0,
+    "pots": [
+      "edo-ikze: 627705.48 / 460486.64",
+      "alior-ike: 2414405.2 / 426207.81",
+      "cash: 3584.65 / 3584.65"
+    ]
+  },
+  "superike-ikze · ryczałt 12% · 15": {
+    "net": 955594.42,
+    "gross": 1034925.02,
+    "tax": 77155.01,
+    "costs": 7752.64,
+    "refunds": 28767.76,
+    "ikeOverflow": 0,
+    "edoOverflow": 0,
+    "pots": [
+      "pko-ike: 259575.68 / 193776.86",
+      "alior-ikze: 775349.34 / 239731.3",
+      "cash: 1623.62 / 1623.62"
+    ]
+  },
+  "superike-ikze · ryczałt 12% · 25": {
+    "net": 2623427.64,
+    "gross": 2859099.62,
+    "tax": 225847.57,
+    "costs": 20670.06,
+    "refunds": 47829.06,
+    "ikeOverflow": 0,
+    "edoOverflow": 0,
+    "pots": [
+      "pko-ike: 589502.87 / 432406.8",
+      "alior-ikze: 2269596.75 / 398575.54",
+      "cash: 1296.62 / 1296.62"
+    ]
+  },
+  "superike-ikze · skala 150 тыс. · 15": {
+    "net": 1034451.25,
+    "gross": 1092960.94,
+    "tax": 58284.6,
+    "costs": 8031.01,
+    "refunds": 57790.08,
+    "ikeOverflow": 0,
+    "edoOverflow": 0,
+    "pots": [
+      "pko-ike: 507244.98 / 281964.63",
+      "alior-ikze: 585715.96 / 180594",
+      "cash: 3544.03 / 3544.03"
+    ]
+  },
+  "superike-ikze · skala 150 тыс. · 25": {
+    "net": 2879072.21,
+    "gross": 3057158.24,
+    "tax": 170128.23,
+    "costs": 21440.92,
+    "refunds": 96316.8,
+    "ikeOverflow": 0,
+    "edoOverflow": 0,
+    "pots": [
+      "pko-ike: 1347498.56 / 586912.23",
+      "alior-ikze: 1709659.68 / 300990",
+      "cash: 3220.91 / 3220.91"
+    ]
+  },
+  "alior-oki · ryczałt 12% · 15": {
+    "net": 951011.44,
+    "gross": 960296.01,
+    "tax": 10070.52,
+    "costs": 8966.49,
+    "refunds": 0,
+    "ikeOverflow": 0,
+    "edoOverflow": 0,
+    "pots": [
+      "edo-oki: 239429.38 / 178594.53",
+      "alior-ike: 719226.67 / 219941.66"
+    ]
+  },
+  "alior-oki · ryczałt 12% · 25": {
+    "net": 2576630.3,
+    "gross": 2599550.92,
+    "tax": 38505.83,
+    "costs": 21253.17,
+    "refunds": 0,
+    "ikeOverflow": 0,
+    "edoOverflow": 0,
+    "pots": [
+      "edo-oki: 532735.12 / 390587.01",
+      "alior-ike: 2062927.89 / 354229.24"
+    ]
+  },
+  "alior-oki · skala 150 тыс. · 15": {
+    "net": 951011.44,
+    "gross": 960296.01,
+    "tax": 10070.52,
+    "costs": 8966.49,
+    "refunds": 0,
+    "ikeOverflow": 0,
+    "edoOverflow": 0,
+    "pots": [
+      "edo-oki: 239429.38 / 178594.53",
+      "alior-ike: 719226.67 / 219941.66"
+    ]
+  },
+  "alior-oki · skala 150 тыс. · 25": {
+    "net": 2576630.3,
+    "gross": 2599550.92,
+    "tax": 38505.83,
+    "costs": 21253.17,
+    "refunds": 0,
+    "ikeOverflow": 0,
+    "edoOverflow": 0,
+    "pots": [
+      "edo-oki: 532735.12 / 390587.01",
+      "alior-ike: 2062927.89 / 354229.24"
+    ]
+  },
+  "alior-taxable · ryczałt 12% · 15": {
+    "net": 948671.61,
+    "gross": 967067.78,
+    "tax": 16860.12,
+    "costs": 8954.7,
+    "refunds": 0,
+    "ikeOverflow": 0,
+    "edoOverflow": 0,
+    "pots": [
+      "edo-taxable: 236694.71 / 175948.32",
+      "alior-ike: 730373.07 / 225000"
+    ]
+  },
+  "alior-taxable · ryczałt 12% · 25": {
+    "net": 2600119.13,
+    "gross": 2643738.2,
+    "tax": 53606.33,
+    "costs": 21202.99,
+    "refunds": 0,
+    "ikeOverflow": 0,
+    "edoOverflow": 0,
+    "pots": [
+      "edo-taxable: 511704.36 / 373325.7",
+      "alior-ike: 2132033.84 / 375000"
+    ]
+  },
+  "alior-taxable · skala 150 тыс. · 15": {
+    "net": 948671.61,
+    "gross": 967067.78,
+    "tax": 16860.12,
+    "costs": 8954.7,
+    "refunds": 0,
+    "ikeOverflow": 0,
+    "edoOverflow": 0,
+    "pots": [
+      "edo-taxable: 236694.71 / 175948.32",
+      "alior-ike: 730373.07 / 225000"
+    ]
+  },
+  "alior-taxable · skala 150 тыс. · 25": {
+    "net": 2600119.13,
+    "gross": 2643738.2,
+    "tax": 53606.33,
+    "costs": 21202.99,
+    "refunds": 0,
+    "ikeOverflow": 0,
+    "edoOverflow": 0,
+    "pots": [
+      "edo-taxable: 511704.36 / 373325.7",
+      "alior-ike: 2132033.84 / 375000"
+    ]
+  },
+  "taxable · ryczałt 12% · 15": {
+    "net": 853330.7,
+    "gross": 967067.78,
+    "tax": 112201.03,
+    "costs": 8954.7,
+    "refunds": 0,
+    "ikeOverflow": 0,
+    "edoOverflow": 0,
+    "pots": [
+      "edo-taxable: 236694.71 / 175948.32",
+      "broker: 730373.07 / 225000"
+    ]
+  },
+  "taxable · ryczałt 12% · 25": {
+    "net": 2268267.62,
+    "gross": 2643738.2,
+    "tax": 385457.84,
+    "costs": 21202.99,
+    "refunds": 0,
+    "ikeOverflow": 0,
+    "edoOverflow": 0,
+    "pots": [
+      "edo-taxable: 511704.36 / 373325.7",
+      "broker: 2132033.84 / 375000"
+    ]
+  },
+  "taxable · skala 150 тыс. · 15": {
+    "net": 853330.7,
+    "gross": 967067.78,
+    "tax": 112201.03,
+    "costs": 8954.7,
+    "refunds": 0,
+    "ikeOverflow": 0,
+    "edoOverflow": 0,
+    "pots": [
+      "edo-taxable: 236694.71 / 175948.32",
+      "broker: 730373.07 / 225000"
+    ]
+  },
+  "taxable · skala 150 тыс. · 25": {
+    "net": 2268267.62,
+    "gross": 2643738.2,
+    "tax": 385457.84,
+    "costs": 21202.99,
+    "refunds": 0,
+    "ikeOverflow": 0,
+    "edoOverflow": 0,
+    "pots": [
+      "edo-taxable: 511704.36 / 373325.7",
+      "broker: 2132033.84 / 375000"
+    ]
+  }
+}
