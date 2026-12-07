@@ -329,7 +329,7 @@ const doneCount = computed(() => STEPS.filter((s) => s.key !== 'summary' && visi
               <label class="cfld">
                 <span class="small muted">Каждый следующий январь</span>
                 <span class="cin"><input type="number" min="0" step="1000" :value="contrib.yearly" @change="setContrib('yearly', $event)" /> zł</span>
-                <span class="small muted">≈ {{ pln(contrib.yearly / 12) }} в месяц</span>
+                <span class="small muted">≈ {{ pln(contrib.yearly / 12) }} в месяц — столько откладывать, чтобы к январю набралась сумма</span>
               </label>
               <label class="cfld">
                 <span class="small muted">Сколько лет копите</span>

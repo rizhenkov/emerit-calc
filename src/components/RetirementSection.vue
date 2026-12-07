@@ -421,7 +421,7 @@ const option = computed(() => {
       </label>
       <div class="fld">
         <span class="small muted">Взносы — задаются на шаге <a href="#portfolio">«Портфель»</a></span>
-        <span><b>{{ pln(f.start) }}</b> на старте, затем по <b>{{ pln(f.yearly) }}</b> каждый январь</span>
+        <span><b>{{ pln(f.start) }}</b> на старте, затем по <b>{{ pln(f.yearly) }}</b> каждый январь (≈ {{ pln(f.yearly / 12) }} в месяц)</span>
       </div>
       <label class="fld">
         <span class="small muted">Снимать в месяц, в сегодняшних злотых</span>
