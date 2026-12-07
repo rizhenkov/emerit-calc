@@ -66,8 +66,8 @@ const ikeHint = computed(() => {
   const a = ikeAt()
   if (f.ikeMode === 'close')
     return a < RULES.ikeAge
-      ? `zwrot в ${a}: 19% с прибыли. Непотраченное дальше лежит на обычном брокерском счёте — с новой прибыли ещё 19%`
-      : `в ${a} без налога. Но непотраченное дальше лежит на обычном брокерском счёте — с новой прибыли 19%; частями из IKE этого налога нет`
+      ? `zwrot в ${a}: 19% с прибыли; на этом инвестиции заканчиваются: дальше деньги на руках, без доходности, и их съедает инфляция`
+      : `в ${a} без налога; на этом инвестиции заканчиваются: дальше деньги на руках, без доходности, и их съедает инфляция`
   if (a < RULES.ikeAge) return `до ${RULES.ikeAge} каждая выплата — częściowy zwrot, 19% с прибыли; с ${RULES.ikeAge} без налога`
   return `${a > f.age ? `до ${a} живёте на других счетах; ` : ''}выплаты без налога`
 })
@@ -75,8 +75,8 @@ const ikzeHint = computed(() => {
   const a = ikzeAt()
   if (f.ikzeMode === 'close')
     return a < RULES.ikzeAge
-      ? `zwrot в ${a}: вся сумма — доход по шкале PIT за год (0% до ${pln(SKALA.free)}, ${SKALA.low * 100}% до ${pln(SKALA.threshold)}, ${SKALA.high * 100}% выше). Непотраченное дальше лежит на обычном брокерском счёте — с новой прибыли 19%`
-      : `разом в ${a}: ${pct(TARIFF.ikzeExit)} со всей суммы. Непотраченное дальше лежит на обычном брокерском счёте — с новой прибыли 19%`
+      ? `zwrot в ${a}: вся сумма — доход по шкале PIT за год (0% до ${pln(SKALA.free)}, ${SKALA.low * 100}% до ${pln(SKALA.threshold)}, ${SKALA.high * 100}% выше); на этом инвестиции заканчиваются: дальше деньги на руках, без доходности, и их съедает инфляция`
+      : `разом в ${a}: ${pct(TARIFF.ikzeExit)} со всей суммы; на этом инвестиции заканчиваются: дальше деньги на руках, без доходности, и их съедает инфляция`
   return `до ${a} не трогается (частями раньше ${RULES.ikzeAge} нельзя), потом ${pct(TARIFF.ikzeExit)} с каждой выплаты`
 })
 const ikzeSelectValue = computed(() => (f.ikzeMode === 'parts' ? ikzeAt() : f.ikzeAge > f.age ? f.ikzeAge : 0))
@@ -272,11 +272,11 @@ const early = computed(() => {
   if (w.ikze && f.ikzeMode === 'close')
     items.push({
       bad: ikzeAt() < RULES.ikzeAge,
-      text: `По вашему плану IKZE закрывается целиком в ${ikzeAt()} лет${ikzeAt() < RULES.ikzeAge ? ' — вся сумма идёт в PIT по шкале за этот год' : ` — ${pct(TARIFF.ikzeExit)} со всей суммы`}: в среднем по сценариям около ${pln(res.value.closeTax.ikze)} налога в сегодняшних злотых. Тратятся деньги постепенно: непотраченное модель держит в тех же активах на обычном брокерском счёте, и с новой прибыли там 19%.`,
+      text: `По вашему плану IKZE закрывается целиком в ${ikzeAt()} лет${ikzeAt() < RULES.ikzeAge ? ' — вся сумма идёт в PIT по шкале за этот год' : ` — ${pct(TARIFF.ikzeExit)} со всей суммы`}: в среднем по сценариям около ${pln(res.value.closeTax.ikze)} налога в сегодняшних злотых. На этом инвестиции заканчиваются: дальше деньги на руках, без доходности, и тратятся, пока их съедает инфляция.`,
     })
   if (w.ike && f.ikeMode === 'close')
     items.push({
-      text: `По вашему плану IKE закрывается целиком в ${ikeAt()} лет${ikeAt() < RULES.ikeAge ? ` — zwrot, 19% с прибыли: в среднем около ${pln(res.value.closeTax.ike)}` : ' — без налога'}. Тратятся деньги постепенно: непотраченное модель держит в тех же активах на обычном брокерском счёте, и с новой прибыли там 19%${ikeAt() >= RULES.ikeAge ? ' — при выплатах частями из IKE этого налога не было бы' : ''}.`,
+      text: `По вашему плану IKE закрывается целиком в ${ikeAt()} лет${ikeAt() < RULES.ikeAge ? ` — zwrot, 19% с прибыли: в среднем около ${pln(res.value.closeTax.ike)}` : ' — без налога'}. На этом инвестиции заканчиваются: дальше деньги на руках, без доходности, и тратятся, пока их съедает инфляция.`,
     })
   if (w.ike && res.value.ikeForcedShare > 0.005)
     items.push({
@@ -286,7 +286,7 @@ const early = computed(() => {
   if (w.ikze && f.age < RULES.ikzeAge && res.value.zwrotShare > 0.005)
     items.push({
       bad: true,
-      text: `Остальных счетов не хватило до ${RULES.ikzeAge} в ${pct(res.value.zwrotShare)} сценариев — IKZE пришлось закрыть досрочно (обычно в ${res.value.zwrotAge} лет).`,
+      text: `Остальных счетов не хватило до ${RULES.ikzeAge} в ${pct(res.value.zwrotShare)} сценариев — IKZE пришлось закрыть досрочно (обычно в ${res.value.zwrotAge} лет): вся сумма — в PIT по шкале, а дальше это деньги на руках без доходности.`,
     })
   else if (w.ikze && f.age < RULES.ikzeAge && f.ikzeMode === 'parts')
     items.push({
