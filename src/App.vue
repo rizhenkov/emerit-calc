@@ -295,8 +295,8 @@ const doneCount = computed(() => STEPS.filter((s) => s.key !== 'summary' && visi
       <div ref="stageEl" class="stage">
         <p v-if="fromLink" class="card small from-link" role="status">
           <span>
-            <b>Открыт план по ссылке.</b> Все шаги посчитаны по нему, а сохранённые в этом браузере настройки заменены.
-            Меняйте что угодно — ссылка отправителя от этого не изменится.
+            <b>Открыт план по ссылке.</b> Все шаги посчитаны по нему<template v-if="openedFromLink.replaced">, а сохранённые в
+            этом браузере настройки заменены</template>. Меняйте что угодно — ссылка отправителя от этого не изменится.
           </span>
           <button type="button" class="link-btn" @click="fromLink = false">Скрыть</button>
         </p>

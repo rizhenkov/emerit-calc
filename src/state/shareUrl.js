@@ -44,17 +44,40 @@ export function encodePlan() {
   return p.toString()
 }
 
-/** true — страница открыта по ссылке с планом */
-export const openedFromLink = { value: false }
+/*
+ * Открыт ли чужой план. Адрес всегда содержит текущий план, поэтому простое обновление страницы — не «открыт по ссылке».
+ *  value — показать плашку: план из ссылки отличается от того, что было (сохранённого или плана по умолчанию);
+ *  replaced — при этом в браузере были сохранённые настройки, и ссылка их заменила.
+ */
+export const openedFromLink = { value: false, replaced: false }
+const STORAGE_KEYS = ['portfel.weights', 'portfel.mode', 'portfel.retire', 'portfel.tax', 'portfel.account']
+function hasSavedPlan() {
+  try {
+    return STORAGE_KEYS.some((k) => localStorage.getItem(k) !== null)
+  } catch {
+    return false
+  }
+}
 
 /** Применяет план из адреса. Возвращает true, если в адресе был план. */
 export function applyPlanFromUrl(search = location.search) {
   const p = new URLSearchParams(search)
   if (!p.has('w')) return false
-  openedFromLink.value = true
+  const saved = hasSavedPlan()
+  const before = encodePlan()
+  applyParams(p)
+  const changed = encodePlan() !== before
+  openedFromLink.replaced = saved && changed
+  openedFromLink.value = changed
+  return true
+}
+
+function applyParams(p) {
 
   const w = (p.get('w') || '').split('-').map((s) => intIn(s, 0, 100))
-  if (w.length === KEYS.length && w.every((x) => x !== null) && w.reduce((a, b) => a + b, 0) === 100)
+  // Новый объект присваиваем, только если доли другие: иначе Vue сочтёт это изменением и запишет в хранилище
+  const sameWeights = KEYS.every((k, i) => Math.round((weights.value[k] || 0) * 100) === w[i])
+  if (w.length === KEYS.length && w.every((x) => x !== null) && w.reduce((a, b) => a + b, 0) === 100 && !sameWeights)
     weights.value = Object.fromEntries(KEYS.map((k, i) => [k, w[i] / 100]))
   if (MODES.some((m) => m.key === p.get('m'))) mode.value = p.get('m')
   const y = intIn(p.get('y'), 1, MAX_YEARS)
@@ -90,7 +113,6 @@ export function applyPlanFromUrl(search = location.search) {
       retire[age] = a
     }
   }
-  return true
 }
 
 /** Держит адрес в соответствии с планом */

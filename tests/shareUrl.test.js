@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'bun:test'
-import { encodePlan, applyPlanFromUrl } from '../src/state/shareUrl.js'
+import { nextTick } from 'vue'
+import { encodePlan, applyPlanFromUrl, openedFromLink } from '../src/state/shareUrl.js'
 import { weights, mode, savedYears, retire, taxOpts, accountChoice, RETIRE_DEFAULTS } from '../src/state/plan.js'
 import { DEFAULT_WEIGHTS } from '../src/model/portfolio.js'
 
@@ -12,8 +13,21 @@ const reset = () => {
   accountChoice.structure = null
 }
 
+// Простое хранилище вместо localStorage браузера
+const store = new Map()
+globalThis.localStorage = {
+  getItem: (k) => (store.has(k) ? store.get(k) : null),
+  setItem: (k, v) => store.set(k, String(v)),
+  removeItem: (k) => store.delete(k),
+}
+const DEFAULT_URL = '?' + 'w=40-25-25-10-0-0&m=none&y=15&ikze=1&tax=r12&age=60&start=25000&yr=25000&mo=4000&to=90&zus=0&za=65&wr=ike&hc=3&pi=p0&pz=p65'
+
 describe('ссылка на план', () => {
-  beforeEach(reset)
+  beforeEach(async () => {
+    reset()
+    await nextTick() // состояние плана пишется в хранилище асинхронно — дождаться и только потом очистить
+    store.clear()
+  })
   it('план по умолчанию', () => {
     expect(encodePlan()).toBe('w=40-25-25-10-0-0&m=none&y=15&ikze=1&tax=r12&age=60&start=25000&yr=25000&mo=4000&to=90&zus=0&za=65&wr=ike&hc=3&pi=p0&pz=p65')
   })
@@ -38,5 +52,37 @@ describe('ссылка на план', () => {
     expect(retire.age).toBe(60)
     expect(retire.monthly).toBe(3000)
     expect(retire.ikeMode).toBe('parts')
+  })
+
+  describe('плашка «Открыт план по ссылке»', () => {
+    it('обновление страницы со своим же планом — без плашки', () => {
+      store.set('portfel.mode', 'none')
+      applyPlanFromUrl(DEFAULT_URL)
+      expect(openedFromLink).toEqual({ value: false, replaced: false })
+    })
+    it('первый визит, ничего не меняли, обновили страницу — без плашки', () => {
+      applyPlanFromUrl(DEFAULT_URL)
+      expect(openedFromLink.value).toBe(false)
+    })
+    it('чужой план при пустом хранилище — плашка без «заменены»', () => {
+      applyPlanFromUrl(DEFAULT_URL.replace('m=none', 'm=full'))
+      expect(openedFromLink).toEqual({ value: true, replaced: false })
+    })
+    it('чужой план поверх сохранённых настроек — плашка с «заменены»', () => {
+      store.set('portfel.mode', 'none')
+      applyPlanFromUrl(DEFAULT_URL.replace('mo=4000', 'mo=5000'))
+      expect(openedFromLink).toEqual({ value: true, replaced: true })
+    })
+  })
+})
+
+describe('ссылка со своим же планом', () => {
+  it('ничего не записывает в хранилище', async () => {
+    reset()
+    await nextTick()
+    store.clear()
+    applyPlanFromUrl(DEFAULT_URL)
+    await nextTick()
+    expect([...store.keys()]).toEqual([])
   })
 })
