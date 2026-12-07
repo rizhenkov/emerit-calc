@@ -27,6 +27,60 @@ const setSavedYears = (v) => (savedYears.value = clamp(v, 1, MAX_SAVED))
 const f = retire
 const setNum = (key, v, lo, hi) => (f[key] = clamp(v, lo, hi))
 
+// ---------- План снятия с IKE и IKZE ----------
+const planOf = (x) => ({ ike: { mode: x.ikeMode, age: x.ikeAge }, ikze: { mode: x.ikzeMode, age: x.ikzeAge } })
+// Возраст, с которого план реально действует (0 = в год выхода; IKZE частями — не раньше 65)
+const ikeAt = (x = f) => Math.max(f.age, x.ikeAge || 0)
+const ikzeAt = (x = f) => (x.ikzeMode === 'parts' ? Math.max(f.age, RULES.ikzeAge, x.ikzeAge || 0) : Math.max(f.age, x.ikzeAge || 0))
+const PLAN_MAX_AGE = 75
+const ageOptions = (from, first) => {
+  const out = [{ v: 0, label: first }]
+  for (let a = from + 1; a <= Math.max(from + 1, PLAN_MAX_AGE); a++) out.push({ v: a, label: String(a) })
+  return out
+}
+const ikeOptions = computed(() =>
+  ageOptions(f.age, f.ikeMode === 'close' ? `в год выхода (${f.age})` : `сразу, с ${f.age}`).map((o) => ({
+    ...o,
+    label: o.v ? (f.ikeMode === 'close' ? `в ${o.v}` : `с ${o.v}`) : o.label,
+  })),
+)
+const ikzeOptions = computed(() => {
+  if (f.ikzeMode === 'close') return ageOptions(f.age, `в год выхода (${f.age})`).map((o) => ({ ...o, label: o.v ? `в ${o.v}` : o.label }))
+  const from = Math.max(f.age, RULES.ikzeAge)
+  const out = []
+  for (let a = from; a <= Math.max(from, PLAN_MAX_AGE); a++) out.push({ v: a, label: `с ${a}` })
+  return out
+})
+function setPlanMode(acc, mode) {
+  if (acc === 'ike') {
+    f.ikeMode = mode
+    f.ikeAge = mode === 'close' && f.age < RULES.ikeAge ? RULES.ikeAge : 0
+  } else {
+    f.ikzeMode = mode
+    f.ikzeAge = mode === 'close' ? 0 : RULES.ikzeAge
+  }
+}
+// Значение для select: IKZE частями — не раньше 65 и не раньше выхода
+const ikeHint = computed(() => {
+  const a = ikeAt()
+  if (f.ikeMode === 'close')
+    return a < RULES.ikeAge
+      ? `zwrot в ${a}: 19% с прибыли, дальше — обычный счёт с налогом Белки`
+      : `в ${a} без налога, но дальше — обычный счёт: 19% с новой прибыли`
+  if (a < RULES.ikeAge) return `до ${RULES.ikeAge} каждая выплата — częściowy zwrot, 19% с прибыли; с ${RULES.ikeAge} без налога`
+  return `${a > f.age ? `до ${a} живёте на других счетах; ` : ''}выплаты без налога`
+})
+const ikzeHint = computed(() => {
+  const a = ikzeAt()
+  if (f.ikzeMode === 'close')
+    return a < RULES.ikzeAge
+      ? `zwrot в ${a}: вся сумма — доход по шкале PIT за год (0% до ${pln(SKALA.free)}, ${SKALA.low * 100}% до ${pln(SKALA.threshold)}, ${SKALA.high * 100}% выше)`
+      : `разом в ${a}: ${pct(TARIFF.ikzeExit)} со всей суммы, дальше — обычный счёт`
+  return `до ${a} не трогается (частями раньше ${RULES.ikzeAge} нельзя), потом ${pct(TARIFF.ikzeExit)} с каждой выплаты`
+})
+const ikzeSelectValue = computed(() => (f.ikzeMode === 'parts' ? ikzeAt() : f.ikzeAge > f.age ? f.ikzeAge : 0))
+const ikeSelectValue = computed(() => (f.ikeAge > f.age ? f.ikeAge : 0))
+
 const startYear = computed(() => startYearOf(savedYears.value))
 const today = MARKET.months[MARKET.months.length - 1]
 const hist = HIST_YEARS
@@ -54,6 +108,7 @@ function paramsFor(weights) {
     zus: f.zus,
     zusAge: f.zusAge,
     savedYears: savedYears.value,
+    plan: planOf(f),
   }
   if (chosen.value) {
     const r = simulateStructure(chosen.value, { tax: taxOf(taxOpts), weights, startYears: savedYears.value, start: f.start, yearly: f.yearly })
@@ -135,7 +190,7 @@ const presetRows = shallowRef([])
 const busy = ref(false)
 let timer
 watch(
-  () => [JSON.stringify(f), savedYears.value, props.mode, accountChoice.structure, JSON.stringify(taxOpts)],
+  () => [JSON.stringify(f), JSON.stringify(props.weights), savedYears.value, props.mode, accountChoice.structure, JSON.stringify(taxOpts)],
   () => {
     busy.value = true
     clearTimeout(timer)
@@ -145,11 +200,68 @@ watch(
         const r = runRetirement(p)
         return { ...pr, capital: p.capital, r, safe: safeMonthly(p) }
       })
+      const base = paramsFor(props.weights)
+      strategyRows.value = strategies().map((st) => {
+        const p = { ...base, plan: planOf(st) }
+        return { ...st, r: runRetirement(p), safe: safeMonthly(p) }
+      })
       busy.value = false
     }, 120)
   },
   { immediate: true },
 )
+// ---------- Сравнение стратегий снятия: все разумные варианты для счетов, которые есть ----------
+const strategyRows = shallowRef([])
+const planKey = (x) => `${x.ikeMode}${x.ikeMode === 'close' || x.ikeAge > f.age ? Math.max(f.age, x.ikeAge) : 0}|${x.ikzeMode}${ikzeAt(x)}`
+const ikePlanLabel = (x) => {
+  const a = ikeAt(x)
+  if (x.ikeMode === 'close') return a < RULES.ikeAge ? `закрыть в ${a} (19% с прибыли)` : `закрыть в ${a}, без налога`
+  return a === f.age ? `частями сразу, с ${a}` : `частями с ${a}`
+}
+const ikzePlanLabel = (x) => {
+  const a = ikzeAt(x)
+  if (x.ikzeMode === 'close') return a < RULES.ikzeAge ? `закрыть в ${a} (PIT по шкале)` : `разом в ${a} (10%)`
+  return `частями с ${a} (10%)`
+}
+function strategies() {
+  const w = wraps.value
+  if (!w.ike && !w.ikze) return []
+  const ike = w.ike
+    ? [{ ikeMode: 'parts', ikeAge: 0 }, ...(f.age < RULES.ikeAge ? [{ ikeMode: 'parts', ikeAge: RULES.ikeAge }] : [])]
+    : [{ ikeMode: f.ikeMode, ikeAge: f.ikeAge }]
+  const ikze = w.ikze
+    ? [
+        { ikzeMode: 'parts', ikzeAge: RULES.ikzeAge },
+        ...(f.age < RULES.ikzeAge ? [{ ikzeMode: 'close', ikzeAge: 0 }] : []),
+        { ikzeMode: 'close', ikzeAge: f.age < RULES.ikzeAge ? RULES.ikzeAge : 0 },
+      ]
+    : [{ ikzeMode: f.ikzeMode, ikzeAge: f.ikzeAge }]
+  const rows = ike.flatMap((a) => ikze.map((b) => ({ ...a, ...b })))
+  // Свой вариант (например, другой возраст) — тоже в таблицу
+  if (!rows.some((r) => planKey(r) === planKey(f))) rows.push({ ikeMode: f.ikeMode, ikeAge: f.ikeAge, ikzeMode: f.ikzeMode, ikzeAge: f.ikzeAge, own: true })
+  return rows
+}
+const isPlan = (x) => planKey(x) === planKey(f)
+function choosePlan(x) {
+  f.ikeMode = x.ikeMode
+  f.ikeAge = x.ikeAge
+  f.ikzeMode = x.ikzeMode
+  f.ikzeAge = x.ikzeAge
+}
+// Колонка счёта нужна, только если варианты по нему различаются
+const varies = (fn) => new Set(strategyRows.value.map(fn)).size > 1
+const showIke = computed(() => wraps.value.ike && varies(ikePlanLabel))
+const showIkze = computed(() => wraps.value.ikze && varies(ikzePlanLabel))
+const fixedNote = computed(() => {
+  const r = strategyRows.value[0]
+  if (!r) return ''
+  const parts = []
+  if (wraps.value.ike && !showIke.value) parts.push(`IKE: ${ikePlanLabel(r)}`)
+  if (wraps.value.ikze && !showIkze.value) parts.push(`IKZE: ${ikzePlanLabel(r)}`)
+  return parts.length ? `Во всех вариантах ${parts.join(', ')}.` : ''
+})
+const bestSafe = computed(() => Math.max(0, ...strategyRows.value.map((r) => r.safe)))
+
 const isActive = (w) => Object.keys(w).every((k) => Math.abs((props.weights[k] || 0) - w[k]) < 1e-9)
 
 // --- подписи ---
@@ -187,14 +299,28 @@ const early = computed(() => {
   if (w.ikze && f.age < RULES.ikzeAge)
     items.push({
       bad: true,
-      text: `IKZE до ${RULES.ikzeAge} лет частями не снять: досрочно можно только закрыть счёт целиком (zwrot). Вся сумма за один год идёт в доход по шкале PIT — даже у JDG на ryczałcie: 0% до ${pln(SKALA.free)}, ${SKALA.low * 100}% до ${pln(SKALA.threshold)}, ${SKALA.high * 100}% выше. Сейчас на IKZE ${pln(ikzeNow.value.value)} — закрыть его сегодня стоило бы ${pln(ikzeNow.value.tax)} налога (${pct(ikzeNow.value.rate)}), а после ${RULES.ikzeAge} — ${pct(TARIFF.ikzeExit)}. Поэтому модель живёт до ${RULES.ikzeAge} на остальных счетах и не трогает IKZE, а если их не хватает — закрывает IKZE целиком.`,
+      text: `IKZE до ${RULES.ikzeAge} лет частями не снять: досрочно можно только закрыть счёт целиком (zwrot). Вся сумма за один год идёт в доход по шкале PIT — даже у JDG на ryczałcie: 0% до ${pln(SKALA.free)}, ${SKALA.low * 100}% до ${pln(SKALA.threshold)}, ${SKALA.high * 100}% выше. Сейчас на IKZE ${pln(ikzeNow.value.value)} — закрыть его сегодня стоило бы ${pln(ikzeNow.value.tax)} налога (${pct(ikzeNow.value.rate)}), а после ${RULES.ikzeAge} — ${pct(TARIFF.ikzeExit)}. ${f.ikzeMode === 'parts' ? ` По вашему плану модель живёт до ${ikzeAt()} на остальных счетах и не трогает IKZE, а если их не хватает — закрывает IKZE целиком.` : ''}`,
+    })
+  if (w.ikze && f.ikzeMode === 'close')
+    items.push({
+      bad: ikzeAt() < RULES.ikzeAge,
+      text: `По вашему плану IKZE закрывается целиком в ${ikzeAt()} лет${ikzeAt() < RULES.ikzeAge ? ' — вся сумма идёт в PIT по шкале за этот год' : ` — ${pct(TARIFF.ikzeExit)} со всей суммы`}: в среднем по сценариям около ${pln(res.value.closeTax.ikze)} налога в сегодняшних злотых. Дальше деньги лежат на обычном счёте — 19% с новой прибыли.`,
+    })
+  if (w.ike && f.ikeMode === 'close')
+    items.push({
+      text: `По вашему плану IKE закрывается целиком в ${ikeAt()} лет${ikeAt() < RULES.ikeAge ? ` — zwrot, 19% с прибыли: в среднем около ${pln(res.value.closeTax.ike)}` : ' — без налога'}. Дальше деньги лежат на обычном счёте — 19% с новой прибыли.`,
+    })
+  if (w.ike && res.value.ikeForcedShare > 0.005)
+    items.push({
+      bad: true,
+      text: `Других денег не хватило до ${ikeAt()} в ${pct(res.value.ikeForcedShare)} сценариев — IKE пришлось начать раньше плана (обычно в ${res.value.ikeForcedAge} лет)${res.value.ikeForcedAge < RULES.ikeAge ? `, с налогом 19% с прибыли до ${RULES.ikeAge}` : ''}.`,
     })
   if (w.ikze && f.age < RULES.ikzeAge && res.value.zwrotShare > 0.005)
     items.push({
       bad: true,
       text: `Остальных счетов не хватило до ${RULES.ikzeAge} в ${pct(res.value.zwrotShare)} сценариев — IKZE пришлось закрыть досрочно (обычно в ${res.value.zwrotAge} лет).`,
     })
-  else if (w.ikze && f.age < RULES.ikzeAge)
+  else if (w.ikze && f.age < RULES.ikzeAge && f.ikzeMode === 'parts')
     items.push({
       text: `При этих тратах остальных счетов хватает до ${RULES.ikzeAge} во всех сценариях: IKZE досрочно не закрывается, и с него берутся только ${pct(TARIFF.ikzeExit)} после ${RULES.ikzeAge}. Цена — ${RULES.ikzeAge - f.age} ${yearsWord(RULES.ikzeAge - f.age)} деньги идут только с других счетов, и они тают быстрее.`,
     })
@@ -346,6 +472,33 @@ const option = computed(() => {
           </select>
         </span>
       </div>
+      <div v-if="wraps.ike || wraps.ikze" class="fld wide">
+        <span class="small muted">Когда снимать со счетов — сравнение всех вариантов в таблице ниже</span>
+        <div class="plan-rows">
+          <div v-if="wraps.ike" class="plan-row">
+            <b class="plan-acc">IKE</b>
+            <div class="seg" role="radiogroup" aria-label="IKE: как снимать">
+              <button type="button" role="radio" :aria-checked="f.ikeMode === 'parts'" :class="{ active: f.ikeMode === 'parts' }" @click="setPlanMode('ike', 'parts')">Частями</button>
+              <button type="button" role="radio" :aria-checked="f.ikeMode === 'close'" :class="{ active: f.ikeMode === 'close' }" @click="setPlanMode('ike', 'close')">Закрыть целиком</button>
+            </div>
+            <select :value="ikeSelectValue" aria-label="IKE: возраст" @change="f.ikeAge = Number($event.target.value)">
+              <option v-for="o in ikeOptions" :key="o.v" :value="o.v">{{ o.label }}</option>
+            </select>
+            <span class="small muted plan-hint">{{ ikeHint }}</span>
+          </div>
+          <div v-if="wraps.ikze" class="plan-row">
+            <b class="plan-acc">IKZE</b>
+            <div class="seg" role="radiogroup" aria-label="IKZE: как снимать">
+              <button type="button" role="radio" :aria-checked="f.ikzeMode === 'parts'" :class="{ active: f.ikzeMode === 'parts' }" @click="setPlanMode('ikze', 'parts')">Частями</button>
+              <button type="button" role="radio" :aria-checked="f.ikzeMode === 'close'" :class="{ active: f.ikzeMode === 'close' }" @click="setPlanMode('ikze', 'close')">Закрыть целиком</button>
+            </div>
+            <select :value="ikzeSelectValue" aria-label="IKZE: возраст" @change="f.ikzeAge = Number($event.target.value)">
+              <option v-for="o in ikzeOptions" :key="o.v" :value="o.v">{{ o.label }}</option>
+            </select>
+            <span class="small muted plan-hint">{{ ikzeHint }}</span>
+          </div>
+        </div>
+      </div>
       <div class="fld">
         <span class="small muted">Будущие доходности</span>
         <div class="seg" role="radiogroup" aria-label="Ожидания от акций">
@@ -418,6 +571,52 @@ const option = computed(() => {
         <li v-if="res.costShare > 0.001">На сборы за счета, налог OKI и комиссии при продаже — ещё около {{ pct(res.costShare) }}.</li>
       </ul>
     </div>
+  </div>
+
+  <div v-if="strategyRows.length" class="card" style="margin-top: 16px">
+    <div class="chart-title">
+      <h3>Как снимать со счетов: все варианты</h3>
+      <span class="small muted">{{ busy ? 'считаю…' : `доли ${weightsLabel(weights)}, траты ${pln(f.monthly)} в месяц` }}</span>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th v-if="showIke">IKE</th>
+            <th v-if="showIkze">IKZE</th>
+            <th>Шанс до {{ params.targetAge }}</th>
+            <th>Безопасно в месяц</th>
+            <th>Налоги</th>
+            <th>Отступления</th>
+            <th />
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="(r, i) in strategyRows" :key="i" :class="{ active: isPlan(r) }">
+            <td v-if="showIke" class="name">{{ ikePlanLabel(r) }}</td>
+            <td v-if="showIkze" class="name">{{ ikzePlanLabel(r) }}</td>
+            <td :class="r.r.success < 0.8 ? 'neg' : 'pos'">{{ Math.round(r.r.success * 100) }}%</td>
+            <td>
+              {{ pln(r.safe) }}<span v-if="r.safe >= bestSafe - 0.5 && strategyRows.length > 1" class="small pos"> · лучший</span>
+            </td>
+            <td>{{ pct(r.r.taxShare) }}</td>
+            <td class="small">
+              <template v-if="r.r.ikeForcedShare > 0.005">IKE раньше: {{ Math.round(r.r.ikeForcedShare * 100) }}%<br /></template>
+              <template v-if="r.r.zwrotShare > 0.005">IKZE zwrot: {{ Math.round(r.r.zwrotShare * 100) }}%</template>
+              <span v-if="r.r.ikeForcedShare <= 0.005 && r.r.zwrotShare <= 0.005" class="muted">нет</span>
+            </td>
+            <td>
+              <span v-if="isPlan(r)" class="small muted">выбрано</span>
+              <button v-else type="button" class="link-btn" @click="choosePlan(r)">Выбрать</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="small muted" style="margin-top: 10px">
+      {{ fixedNote }} «Налоги» — доля снятых денег, ушедшая на налоги за всю пенсию. «Отступления» — в скольких сценариях других денег не
+      хватило и модели пришлось взять со счёта раньше плана (IKE — начать раньше, IKZE — закрыть до 65 с PIT по шкале).
+    </p>
   </div>
 
   <div class="card" style="margin-top: 16px">
@@ -516,6 +715,28 @@ const option = computed(() => {
 .in input[type='range'] {
   flex: 1;
   accent-color: var(--series-1);
+}
+.plan-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.plan-row {
+  display: grid;
+  grid-template-columns: 48px auto auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px 10px;
+}
+.plan-hint {
+  min-width: 0;
+}
+@media (max-width: 720px) {
+  .plan-row {
+    grid-template-columns: 48px 1fr;
+  }
+  .plan-row .plan-hint {
+    grid-column: 1 / -1;
+  }
 }
 .seg {
   display: inline-flex;

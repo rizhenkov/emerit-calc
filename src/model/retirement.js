@@ -120,27 +120,49 @@ function grossFor(type, net, age, profit, other, rulesOk) {
   if (type === 'oki') return net // в OKI налог платится ежегодно со стоимости, при выплате — ничего
   if (type === 'ike') return rulesOk && age >= RULES.ikeAge ? net : belka(net) // до 60 — zwrot: 19% с прибыли
   // IKZE: частями — только после 65 (и взносах в 5 годах), 10% с каждой выплаты.
-  // До 65 частичного вывода нет — только zwrot всего счёта (см. closeIkze).
+  // До 65 частичного вывода нет — только zwrot всего счёта (см. closeAccount).
   return net / (1 - TARIFF.ikzeExit)
 }
 
 /**
- * Досрочный zwrot IKZE: счёт закрывается целиком, вся сумма за один год идёт в доход по шкале PIT
- * вместе с прочими доходами (пенсия ZUS) — даже у JDG на ryczałcie. Деньги после налога ложатся
- * на обычный счёт с теми же активами. Возвращает налог.
+ * Закрыть счёт целиком: деньги после налога ложатся на обычный счёт с теми же активами
+ * (дальше — налог Белки с новой прибыли). Возвращает налог.
+ *  IKE: до 60 (или при взносах меньше чем в 5 годах) — zwrot, 19% с прибыли; с 60 — без налога.
+ *  IKZE: с 65 — 10% со всей суммы; раньше — zwrot: вся сумма за один год идёт в доход по шкале PIT
+ *  вместе с прочими доходами (пенсия ZUS) — даже у JDG на ryczałcie.
  */
-function closeIkze(legs, other) {
-  const locked = legs.filter((l) => l.type === 'ikze' && l.v > 0)
-  const amount = locked.reduce((a, l) => a + l.v, 0)
+function closeAccount(legs, type, age, other, rulesOk) {
+  const open = legs.filter((l) => l.type === type && l.v > 0)
+  const amount = open.reduce((a, l) => a + l.v, 0)
   if (amount <= 0) return 0
-  const tax = skalaTax(other + amount) - skalaTax(other)
-  for (const l of locked) {
+  let tax = 0
+  if (type === 'ike') tax = rulesOk && age >= RULES.ikeAge ? 0 : TARIFF.belka * open.reduce((a, l) => a + Math.max(0, l.v - l.b), 0)
+  else if (type === 'ikze') tax = rulesOk && age >= RULES.ikzeAge ? TARIFF.ikzeExit * amount : skalaTax(other + amount) - skalaTax(other)
+  for (const l of open) {
     l.v -= (tax * l.v) / amount
     l.b = l.v
     l.type = 'taxable'
     l.fee = NO_FEE
   }
   return tax
+}
+
+/**
+ * План снятия с IKE и IKZE: { ike: { mode, age }, ikze: { mode, age } }.
+ *  mode 'parts' — снимать частями начиная с age (IKE: 0 = сразу с выхода; IKZE: не раньше 65);
+ *  mode 'close' — не трогать до age, в этом возрасте закрыть счёт целиком и перевести деньги на обычный счёт.
+ * Если остальных денег не хватает раньше — модель отступает от плана (см. res.ikeForcedShare, res.zwrotShare).
+ */
+export const DEFAULT_PLAN = { ike: { mode: 'parts', age: 0 }, ikze: { mode: 'parts', age: RULES.ikzeAge } }
+function normPlan(plan = DEFAULT_PLAN, age) {
+  const ike = plan.ike || DEFAULT_PLAN.ike
+  const ikze = plan.ikze || DEFAULT_PLAN.ikze
+  return {
+    ikeFrom: Math.max(age, ike.age || 0),
+    ikeClose: ike.mode === 'close' ? Math.max(age, ike.age || 0) : null,
+    ikzeFrom: ikze.mode === 'close' ? Infinity : Math.max(age, RULES.ikzeAge, ikze.age || 0),
+    ikzeClose: ikze.mode === 'close' ? Math.max(age, ikze.age || 0) : null,
+  }
 }
 
 /**
@@ -169,12 +191,17 @@ export function runRetirement(p, { detail = false } = {}) {
   let taxTotal = 0
   let withdrawnTotal = 0
   let costTotal = 0 // сборы за счета, налог OKI и комиссии за продажу
-  let zwrotCount = 0 // в скольких сценариях IKZE пришлось закрыть досрочно
+  let zwrotCount = 0 // в скольких сценариях IKZE пришлось закрыть досрочно (не по плану)
   const zwrotAges = []
+  let ikeForced = 0 // в скольких сценариях IKE пришлось начать раньше плана
+  const ikeForcedAges = []
+  const closeTax = { ike: 0, ikze: 0 } // налог при плановом закрытии счетов (в сегодняшних злотых), сумма по сценариям
   const ikzeOpen = (age) => rulesOk && age >= RULES.ikzeAge
+  const plan = normPlan(p.plan, p.age)
 
   for (let s = 0; s < PATHS; s++) {
     const legs = legTpl.map((l) => ({ ...l, v: l.value, b: l.basis }))
+    let ikeForcedHere = false
     let infl = 1
     let done = horizon
     if (real) real[0][s] = p.capital
@@ -191,16 +218,25 @@ export function runRetirement(p, { detail = false } = {}) {
         l.v -= fee
         fees += fee
       }
-      // Снимаем пропорционально со всех доступных счетов; IKZE до 65 не трогаем — частями оттуда нельзя
       let taxYear = 0
+      // Плановое закрытие счетов в этом возрасте
+      for (const type of ['ike', 'ikze']) {
+        if (age !== (type === 'ike' ? plan.ikeClose : plan.ikzeClose)) continue
+        const tx = closeAccount(legs, type, age, zus, rulesOk)
+        taxYear += tx
+        closeTax[type] += tx / infl
+      }
+      // Снимаем пропорционально со всех счетов, открытых по плану; IKZE до 65 частями нельзя вообще
+      const byPlan = (l) => (l.type === 'ike' ? age >= plan.ikeFrom : l.type === 'ikze' ? ikzeOpen(age) && age >= plan.ikzeFrom : true)
+      const byLaw = (l) => l.type !== 'ikze' || ikzeOpen(age)
       let total = 0
       let gross = 0
-      let plan = []
-      const planYear = () => {
-        const avail = legs.map((l) => l.v > 0 && (l.type !== 'ikze' || ikzeOpen(age)))
+      let yearPlan = []
+      const planYear = (allowed) => {
+        const avail = legs.map((l) => l.v > 0 && allowed(l))
         total = legs.reduce((a, l, i) => a + (avail[i] ? l.v : 0), 0)
         gross = 0
-        plan = legs.map((l, i) => {
+        yearPlan = legs.map((l, i) => {
           if (!avail[i] || total <= 0) return { x: 0, tax: 0 }
           const net = (need * l.v) / total
           const afterTax = grossFor(l.type, net, age, Math.max(0, 1 - l.b / l.v), zus, rulesOk)
@@ -209,21 +245,32 @@ export function runRetirement(p, { detail = false } = {}) {
           return { x, tax: afterTax - net }
         })
       }
-      planYear()
-      // Остальных счетов не хватает, а IKZE ещё закрыт — приходится закрыть его целиком (zwrot)
-      if (gross > total + 1e-6 && !ikzeOpen(age) && legs.some((l) => l.type === 'ikze' && l.v > 0)) {
-        taxYear += closeIkze(legs, zus)
+      // Не хватает: доступных денег меньше, чем нужно снять (или доступных счетов нет вовсе)
+      const short = () => need > 0 && (total <= 0 || gross > total + 1e-6)
+      planYear(byPlan)
+      // По плану не хватает — берём и с отложенных счетов (IKE раньше плана, IKZE частями после 65)
+      if (short() && legs.some((l) => l.v > 0 && !byPlan(l) && byLaw(l))) {
+        if (!ikeForcedHere && legs.some((l) => l.type === 'ike' && l.v > 0 && !byPlan(l))) {
+          ikeForcedHere = true
+          ikeForced++
+          ikeForcedAges.push(age)
+        }
+        planYear(byLaw)
+      }
+      // И этого не хватает, а IKZE до 65 частями не снять — приходится закрыть его целиком (zwrot)
+      if (short() && !ikzeOpen(age) && legs.some((l) => l.type === 'ikze' && l.v > 0)) {
+        taxYear += closeAccount(legs, 'ikze', age, zus, rulesOk)
         zwrotCount++
         zwrotAges.push(age)
-        planYear()
+        planYear(byLaw)
       }
-      const g = plan.map((x) => x.x)
-      for (const x of plan) {
+      const g = yearPlan.map((x) => x.x)
+      for (const x of yearPlan) {
         taxYear += x.tax
       }
-      fees += gross - plan.reduce((a, x) => a + x.tax, 0) - (total > 0 ? need : 0)
-      if (gross > total + 1e-6) {
-        done = t + (gross > 0 ? total / gross : 0) // хватило на часть года
+      fees += gross - yearPlan.reduce((a, x) => a + x.tax, 0) - (total > 0 ? need : 0)
+      if (short()) {
+        done = t + (gross > 0 && total > 0 ? total / gross : 0) // хватило на часть года
         if (real) for (let u = t + 1; u <= horizon; u++) real[u][s] = 0
         break
       }
@@ -257,6 +304,9 @@ export function runRetirement(p, { detail = false } = {}) {
     costShare: withdrawnTotal > 0 ? Math.max(0, costTotal / (taxTotal + costTotal + withdrawnTotal)) : 0,
     zwrotShare: zwrotCount / PATHS,
     zwrotAge: zwrotAges.length ? zwrotAges.sort((a, b) => a - b)[Math.floor(zwrotAges.length / 2)] : null,
+    ikeForcedShare: ikeForced / PATHS,
+    ikeForcedAge: ikeForcedAges.length ? ikeForcedAges.sort((a, b) => a - b)[Math.floor(ikeForcedAges.length / 2)] : null,
+    closeTax: { ike: closeTax.ike / PATHS, ikze: closeTax.ikze / PATHS },
   }
   if (real) {
     res.bands = real.map((row) => {

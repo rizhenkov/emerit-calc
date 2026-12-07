@@ -38,6 +38,9 @@ export function encodePlan() {
   p.set('za', String(retire.zusAge))
   p.set('wr', retire.wrapper)
   p.set('hc', String(Math.round(retire.haircut * 100)))
+  // План снятия: p0 = частями сразу, p60 = частями с 60, c65 = закрыть в 65
+  p.set('pi', (retire.ikeMode === 'close' ? 'c' : 'p') + retire.ikeAge)
+  p.set('pz', (retire.ikzeMode === 'close' ? 'c' : 'p') + retire.ikzeAge)
   return p.toString()
 }
 
@@ -79,6 +82,14 @@ export function applyPlanFromUrl(search = location.search) {
   if (WRAPPERS.some((x) => x.key === p.get('wr'))) retire.wrapper = p.get('wr')
   const hc = num(p.get('hc')) / 100
   if (HAIRCUTS.includes(hc)) retire.haircut = hc
+  for (const [q, mode, age] of [['pi', 'ikeMode', 'ikeAge'], ['pz', 'ikzeMode', 'ikzeAge']]) {
+    const m = /^([pc])(\d{1,3})$/.exec(p.get(q) || '')
+    const a = m && intIn(m[2], 0, MAX_AGE)
+    if (m && a !== null) {
+      retire[mode] = m[1] === 'c' ? 'close' : 'parts'
+      retire[age] = a
+    }
+  }
   return true
 }
 

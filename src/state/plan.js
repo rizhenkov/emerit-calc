@@ -43,7 +43,22 @@ watch(mode, (v) => write(MODE_KEY, v))
 
 // Параметры пенсии и сколько лет копили. При savedYears > 15 вся страница считается на длинной истории.
 const RETIRE_KEY = 'portfel.retire'
-export const RETIRE_DEFAULTS = { age: 60, start: START_AMOUNT, yearly: YEARLY_AMOUNT, monthly: 4000, targetAge: 90, wrapper: 'ike', haircut: 0.03, zus: 0, zusAge: 65 }
+// ikeMode/ikzeMode: 'parts' — снимать частями с ikeAge/ikzeAge, 'close' — закрыть целиком в этом возрасте (0 = в год выхода)
+export const RETIRE_DEFAULTS = {
+  age: 60,
+  start: START_AMOUNT,
+  yearly: YEARLY_AMOUNT,
+  monthly: 4000,
+  targetAge: 90,
+  wrapper: 'ike',
+  haircut: 0.03,
+  zus: 0,
+  zusAge: 65,
+  ikeMode: 'parts',
+  ikeAge: 0,
+  ikzeMode: 'parts',
+  ikzeAge: 65,
+}
 const savedRetire = read(RETIRE_KEY) || {}
 const sy = Math.round(Number(savedRetire.savedYears))
 export const savedYears = ref(Number.isFinite(sy) && sy >= 1 && sy <= MAX_YEARS ? sy : DEFAULT_YEARS)
