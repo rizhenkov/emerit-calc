@@ -1,5 +1,5 @@
 <script setup>
-import { computed, reactive, ref, shallowRef, watch } from 'vue'
+import { computed, reactive, ref, shallowRef, watch, watchEffect } from 'vue'
 import EChart from './EChart.vue'
 import { useTheme, baseChart, valueAxis } from '../composables/theme.js'
 import { simulate, weightsLabel, START_AMOUNT, YEARLY_AMOUNT, MAX_YEARS, startYearOf } from '../model/portfolio.js'
@@ -14,6 +14,8 @@ import { pln, kpln, pct, monthLabel, yearsWord } from '../format.js'
 
 const props = defineProps({ weights: Object, mode: String })
 const savedYears = defineModel('savedYears', { type: Number, default: 15 })
+// Итог блока для сводки шагов
+const emit = defineEmits(['summary'])
 const t = useTheme()
 
 const MAX_SAVED = MAX_YEARS
@@ -168,6 +170,17 @@ const horizon = computed(() => MAX_AGE - f.age)
 const untilAge = (lasted) => (lasted >= horizon.value - 1e-9 ? `${MAX_AGE}+` : String(Math.floor(f.age + lasted)))
 const lastFor = (lasted) =>
   lasted >= horizon.value - 1e-9 ? `больше ${horizon.value} ${yearsWord(horizon.value)}` : `${Math.floor(lasted)} ${yearsWord(lasted)}`
+watchEffect(() =>
+  emit('summary', {
+    age: f.age,
+    monthly: f.monthly,
+    targetAge: params.value.targetAge,
+    capital: params.value.capital,
+    success: res.value.success,
+    safe: safe.value,
+    p50Age: untilAge(res.value.p50),
+  }),
+)
 
 // --- ранний выход: что происходит со счетами ---
 const early = computed(() => {

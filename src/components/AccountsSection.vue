@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, watchEffect } from 'vue'
 import { STRUCTURES, RYCZALT_RATES, ACCOUNT_FACTS, ACCOUNT_SOURCES, TARIFF, ikzeRefund, ikzeLimit, SKALA, skalaTax } from '../data/accounts.js'
 import { simulateStructure } from '../model/accounts.js'
 import { startYearOf } from '../model/portfolio.js'
@@ -8,6 +8,8 @@ import { pln, pct, kpln, yearsWord } from '../format.js'
 import { taxOpts as opts, accountChoice, taxOf } from '../state/accountChoice.js'
 
 const props = defineProps({ ideal: Number, weights: Object, years: { type: Number, default: 15 } })
+// Итог блока для сводки шагов: выбранный вариант (или null) и лучший по сумме на руки
+const emit = defineEmits(['summary'])
 const startYear = computed(() => startYearOf(props.years))
 const yearsLabel = computed(() => `${props.years} ${yearsWord(props.years)}`)
 
@@ -40,6 +42,13 @@ const results = computed(() => {
 })
 const sorted = computed(() => [...results.value].sort((a, b) => b.r.net - a.r.net))
 const best = computed(() => sorted.value[0])
+watchEffect(() => {
+  const c = results.value.find((x) => x.key === accountChoice.structure)
+  emit('summary', {
+    chosen: c ? { key: c.key, name: c.name, net: c.r.net } : null,
+    best: { key: best.value.key, name: best.value.name, net: best.value.r.net },
+  })
+})
 const by = computed(() => Object.fromEntries(results.value.map((x) => [x.key, x])))
 const maxNet = computed(() => Math.max(props.ideal, ...results.value.map((x) => x.r.net)))
 const minNet = computed(() => Math.min(...results.value.map((x) => x.r.net)))

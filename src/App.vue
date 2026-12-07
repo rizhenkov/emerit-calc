@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   simulate,
   inflationAdjustedContributions,
@@ -18,7 +18,8 @@ import {
   START_AMOUNT,
   YEARLY_AMOUNT,
 } from './model/portfolio.js'
-import { pln, signedPln, pct, monthLabel, yearsWord, contribWord } from './format.js'
+import { pln, kpln, signedPln, pct, monthLabel, yearsWord, contribWord } from './format.js'
+import { PRESETS } from './data/presets.js'
 import ValueChart from './components/ValueChart.vue'
 import WeightsSection from './components/WeightsSection.vue'
 import ScenarioSection from './components/ScenarioSection.vue'
@@ -123,6 +124,140 @@ const sp500Cagr = computed(() => {
 })
 const firstMonth = computed(() => `янв ${firstYear.value}`)
 const lastMonth = computed(() => monthLabel(sims.value.none.months[last.value]))
+
+// ---------- Карточки итогов (шаг «Портфель» и «Итог») ----------
+const kpiCards = computed(() => {
+  const k = kpi.value
+  return [
+    { label: 'Стоимость сейчас', value: pln(k.total), note: lastMonth.value },
+    { label: 'Внесено', value: pln(k.contributed), note: `${pageYears.value} ${contribWord(pageYears.value)}` },
+    { label: 'Заработано', value: signedPln(k.profit), cls: k.profit < 0 ? 'neg' : 'pos', note: 'до налога Белки 19%' },
+    { label: 'Доходность в год', value: pct(k.xirr), note: 'XIRR, с учётом дат взносов' },
+    { label: 'Сверх инфляции', value: signedPln(k.realProfit), cls: k.realProfit < 0 ? 'neg' : 'pos', note: `взносы в сегодняшних злотых: ${pln(k.real)}` },
+    { label: 'Худшая просадка', value: pct(k.mdd), cls: 'neg', note: `${monthLabel(k.mddFrom)} → ${monthLabel(k.mddTo)}` },
+    {
+      label: 'Худший год',
+      value: pct(k.worstYear.r, true),
+      cls: k.worstYear.r < 0 ? 'neg' : 'pos',
+      note: `${k.worstYear.year}${k.worstYear.ytd ? ' (янв–ноя)' : ''} · любые 12 мес.: ${pct(k.worst12.r, true)}`,
+      title: `Худшие 12 месяцев подряд: ${pct(k.worst12.r, true)}, ${monthLabel(k.worst12.from)} → ${monthLabel(k.worst12.to)}`,
+    },
+  ]
+})
+
+// ---------- Шаги ----------
+// Ключи шагов совпадают со старыми якорями (#rebalance, #stress, #accounts, #pension), поэтому ссылки в текстах работают.
+const STEPS = [
+  { key: 'portfolio', title: 'Портфель', question: 'Из чего состоит портфель?' },
+  { key: 'rebalance', title: 'Ребалансировка', question: 'Как держать доли?' },
+  { key: 'stress', title: 'Проверка на прочность', question: 'Выдержите ли вы просадки?' },
+  { key: 'why', title: 'Как это работает', question: 'Зачем нужна каждая часть', optional: true },
+  { key: 'accounts', title: 'Где держать', question: 'Какие счета открыть?' },
+  { key: 'pension', title: 'Пенсия', question: 'На сколько хватит денег?' },
+  { key: 'summary', title: 'Итог', question: 'Ваш план целиком' },
+]
+const STEP_KEYS = STEPS.map((s) => s.key)
+// Якоря внутри шагов: карточки рисков и кризисных эпизодов
+const ANCHOR_PREFIX = { 'risk-': 'why', 'ep-': 'stress' }
+
+const STEP_KEY = 'portfel.step'
+const VISITED_KEY = 'portfel.visited'
+function readJson(key, fallback) {
+  try {
+    return JSON.parse(localStorage.getItem(key)) ?? fallback
+  } catch {
+    return fallback
+  }
+}
+const step = ref(STEP_KEYS.includes(readJson(STEP_KEY)) ? readJson(STEP_KEY) : 'portfolio')
+const visited = ref(new Set([...readJson(VISITED_KEY, [])].filter((k) => STEP_KEYS.includes(k))))
+watch(step, (v) => {
+  visited.value = new Set([...visited.value, v])
+  try {
+    localStorage.setItem(STEP_KEY, JSON.stringify(v))
+    localStorage.setItem(VISITED_KEY, JSON.stringify([...visited.value]))
+  } catch {}
+}, { immediate: true })
+
+const stepIdx = computed(() => STEP_KEYS.indexOf(step.value))
+const prevStep = computed(() => STEPS[stepIdx.value - 1])
+const nextStep = computed(() => STEPS[stepIdx.value + 1])
+const stageEl = ref(null)
+const stepsList = ref(null)
+// На узком экране шаги — горизонтальная полоса: держим текущий шаг в поле зрения
+watch(step, async () => {
+  await nextTick()
+  const ol = stepsList.value
+  const cur = ol?.querySelector('.current')
+  if (ol && cur && ol.scrollWidth > ol.clientWidth)
+    ol.scrollTo({ left: cur.offsetLeft - (ol.clientWidth - cur.offsetWidth) / 2, behavior: 'smooth' })
+}, { flush: 'post' })
+
+function scrollToStage() {
+  const el = stageEl.value
+  if (!el) return
+  const top = el.getBoundingClientRect().top + window.scrollY - 12
+  if (window.scrollY > top) window.scrollTo({ top })
+}
+function parseHash(hash) {
+  const id = decodeURIComponent((hash || '').replace(/^#\/?/, ''))
+  if (STEP_KEYS.includes(id)) return { step: id }
+  const pre = Object.keys(ANCHOR_PREFIX).find((p) => id.startsWith(p))
+  return pre ? { step: ANCHOR_PREFIX[pre], anchor: id } : null
+}
+async function applyHash() {
+  const r = parseHash(location.hash)
+  if (!r) return
+  const changed = r.step !== step.value
+  step.value = r.step
+  await nextTick()
+  if (r.anchor) document.getElementById(r.anchor)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  else if (changed) scrollToStage()
+}
+/** Переход на шаг: пишется в адрес, поэтому кнопка «Назад» браузера возвращает на предыдущий шаг */
+function go(key) {
+  if (location.hash === '#' + key) return scrollToStage()
+  location.hash = key
+}
+onMounted(() => {
+  if (parseHash(location.hash)) applyHash()
+  else history.replaceState(null, '', '#' + step.value)
+  window.addEventListener('hashchange', applyHash)
+})
+onBeforeUnmount(() => window.removeEventListener('hashchange', applyHash))
+
+// ---------- Сводка по шагам ----------
+const toPct = (w) => Object.keys(DEFAULT_WEIGHTS).map((k) => Math.round((w[k] || 0) * 100)).join()
+const presetName = computed(() => PRESETS.find((p) => toPct(p.weights) === toPct(weights.value))?.name)
+const accountsSum = ref(null)
+const pensionSum = ref(null)
+
+const summary = computed(() => {
+  const k = kpi.value
+  const a = accountsSum.value
+  const p = pensionSum.value
+  return {
+    portfolio: {
+      value: presetName.value ? `«${presetName.value}»` : 'Свои доли',
+      sub: `${weightsLabel(weights.value)} · история ${pageYears.value} ${yearsWord(pageYears.value)}`,
+    },
+    rebalance: { value: `«${modeInfo.value.label}»`, sub: `итог ${kpln(k.total)} zł · ${pct(k.xirr)} в год` },
+    stress: { value: `просадка ${pct(k.mdd)}`, sub: `худший год ${pct(k.worstYear.r, true)} (${k.worstYear.year})` },
+    why: { value: 'Справка', sub: 'смешивание, риски, валюта, EDO' },
+    accounts: a?.chosen
+      ? { value: a.chosen.name, sub: `на руки ${kpln(a.chosen.net)} zł` }
+      : { value: 'Вариант не выбран', sub: a ? `лучший по сумме: ${a.best.name}` : '', todo: true },
+    pension: p
+      ? {
+          value: `${pln(p.monthly)} в мес. с ${p.age} лет`,
+          sub: `шанс до ${p.targetAge}: ${Math.round(p.success * 100)}% · безопасно ${pln(p.safe)} в мес.`,
+          bad: p.success < 0.8,
+        }
+      : { value: '—', sub: '' },
+    summary: { value: '', sub: '' },
+  }
+})
+const doneCount = computed(() => STEPS.filter((s) => s.key !== 'summary' && visited.value.has(s.key)).length)
 </script>
 
 <template>
@@ -132,288 +267,315 @@ const lastMonth = computed(() => monthLabel(sims.value.none.months[last.value]))
         Визуальная памятка · {{ pageYears > 15 ? 'котировки и прокси' : 'реальные котировки' }} {{ firstMonth }} — {{ lastMonth }}
       </p>
       <h1>Пенсионный портфель: EDO + акции мира + золото</h1>
-      <p class="lead muted">
-        Долгосрочные накопления на пенсию, деньги не трогаются до её начала. Старт {{ pln(START_AMOUNT) }}, затем
-        каждый январь ещё {{ pln(YEARLY_AMOUNT) }}, все проценты и дивиденды реинвестируются. Ниже — что
-        случилось бы с таким портфелем за последние {{ pageYears }} {{ yearsWord(pageYears) }} и от каких рисков защищает каждая его часть.
-      </p>
-      <div class="horizon-bar">
-        <span class="small muted">Период истории:</span>
-        <div class="seg" role="radiogroup" aria-label="Горизонт истории">
-          <button type="button" role="radio" :aria-checked="pageYears === 15" :class="{ active: pageYears === 15 }" @click="savedYears = 15">
-            15 лет (2012–2026)
-          </button>
-          <button
-            v-if="pageYears > 15 && pageYears < MAX_YEARS"
-            type="button"
-            role="radio"
-            aria-checked="true"
-            class="active"
-          >
-            {{ pageYears }} {{ yearsWord(pageYears) }} ({{ firstYear }}–2026)
-          </button>
-          <button
-            type="button"
-            role="radio"
-            :aria-checked="pageYears === MAX_YEARS"
-            :class="{ active: pageYears === MAX_YEARS }"
-            @click="savedYears = MAX_YEARS"
-          >
-            {{ MAX_YEARS }} лет (2002–2026, с прокси)
-          </button>
-        </div>
-      </div>
-      <p class="mode-note small">
-        <b>Режим ребалансировки «{{ modeInfo.label }}».</b> {{ modeInfo.text }} Сменить режим можно в блоке
-        <a href="#rebalance">«Ребалансировка»</a>, доли — ползунками ниже; пересчитывается вся страница.
-      </p>
-      <div class="alloc">
-        <template v-for="a in ASSETS" :key="a.key">
-          <div v-if="weights[a.key] > 0" class="alloc-seg" :style="{ flex: weights[a.key], background: a.color }">
-            <span v-if="weights[a.key] >= 0.06">{{ Math.round(weights[a.key] * 100) }}%</span>
-          </div>
-        </template>
-      </div>
-      <div class="legend" style="margin-top: 8px">
-        <template v-for="a in ASSETS" :key="a.key"><span v-if="weights[a.key] > 0"><i class="swatch" :style="{ background: a.color }" />{{ a.full }}</span></template>
-      </div>
-      <WeightSliders v-model="weights" :mode="mode" :years="pageYears" />
     </header>
 
-    <section class="kpis">
-      <div class="card kpi">
-        <span class="muted small">Стоимость сейчас</span>
-        <b class="big">{{ pln(kpi.total) }}</b>
-        <span class="small muted">{{ lastMonth }}</span>
-      </div>
-      <div class="card kpi">
-        <span class="muted small">Внесено</span>
-        <b class="big">{{ pln(kpi.contributed) }}</b>
-        <span class="small muted">{{ pageYears }} {{ contribWord(pageYears) }}</span>
-      </div>
-      <div class="card kpi">
-        <span class="muted small">Заработано</span>
-        <b class="big" :class="kpi.profit < 0 ? 'neg' : 'pos'">{{ signedPln(kpi.profit) }}</b>
-        <span class="small muted">до налога Белки 19%</span>
-      </div>
-      <div class="card kpi">
-        <span class="muted small">Доходность в год</span>
-        <b class="big">{{ pct(kpi.xirr) }}</b>
-        <span class="small muted">XIRR, с учётом дат взносов</span>
-      </div>
-      <div class="card kpi">
-        <span class="muted small">Сверх инфляции</span>
-        <b class="big" :class="kpi.realProfit < 0 ? 'neg' : 'pos'">{{ signedPln(kpi.realProfit) }}</b>
-        <span class="small muted">взносы в сегодняшних злотых: {{ pln(kpi.real) }}</span>
-      </div>
-      <div class="card kpi">
-        <span class="muted small">Худшая просадка</span>
-        <b class="big neg">{{ pct(kpi.mdd) }}</b>
-        <span class="small muted">{{ monthLabel(kpi.mddFrom) }} → {{ monthLabel(kpi.mddTo) }}</span>
-      </div>
-      <div
-        class="card kpi"
-        :title="`Худшие 12 месяцев подряд: ${pct(kpi.worst12.r, true)}, ${monthLabel(kpi.worst12.from)} → ${monthLabel(kpi.worst12.to)}`"
-      >
-        <span class="muted small">Худший год</span>
-        <b class="big" :class="kpi.worstYear.r < 0 ? 'neg' : 'pos'">{{ pct(kpi.worstYear.r, true) }}</b>
-        <span class="small muted">
-          {{ kpi.worstYear.year }}{{ kpi.worstYear.ytd ? ' (янв–ноя)' : '' }} · любые 12 мес.: {{ pct(kpi.worst12.r, true) }}
-        </span>
-      </div>
-    </section>
-
-    <p class="card small caveat">
-      <template v-if="pageYears === 15">
-        <b>Это не прогноз.</b> 2012–2026 — один из лучших периодов для американских акций: S&P 500 давал
-        {{ pct(sp500Cagr) }} в год в злотых, а за 100 лет в среднем — около 10% в год в долларах. Бывали и
-        <a href="#risk-lostDecade">десятилетия без роста</a>. В менее удачные 15 лет итог был бы заметно скромнее — а
-        доля EDO как раз на этот случай.
-      </template>
-      <template v-else>
-        <b>Это не прогноз.</b> За {{ firstYear }}–2026 S&P 500 давал {{ pct(sp500Cagr) }} в год в злотых — в этот
-        период уже вошли <template v-if="firstYear <= 2002">обвал 2002, </template><template v-if="firstYear <= 2008">кризис 2008 года, </template>
-        укрепление злотого 2004–2008 и рост золота 2000-х. До 2009–2010 использованы прокси-фонды (SPY, EFA, IEV, WIG),
-        а EDO за 2002–2004 экстраполированы по марже EDO1014.
-      </template>
-    </p>
-
-    <section class="section">
-      <header>
-        <h2>Как рос портфель</h2>
-        <p>Стоимость каждой части в злотых по закрытию месяца. Ступенчатая линия — сумма собственных взносов.</p>
-      </header>
-      <ValueChart :sim="sim" :infl-contrib="inflContrib" />
-    </section>
-
-    <section class="section">
-      <header>
-        <h2>Доли: цель и реальность</h2>
-        <p>Как далеко портфель ушёл от целевых {{ weightsLabel(weights) }} в выбранном режиме ребалансировки.</p>
-      </header>
-      <WeightsSection :sim="sim" :mode-info="modeInfo" />
-    </section>
-
-    <section class="section" id="rebalance">
-      <header>
-        <h2>Ребалансировка: сравнение режимов</h2>
-        <p>
-          Те же взносы и те же котировки, разница только в том, как поддерживаются целевые веса. Перекладывание —
-          раз в год, в январе, вместе со взносом.
-        </p>
-      </header>
-      <RebalanceSection v-model="mode" :sims="sims" />
-    </section>
-
-    <section class="section">
-      <header>
-        <h2>Зачем смешивать</h2>
-        <p>Сравнение с вариантами «всё в один актив» при тех же взносах и датах.</p>
-      </header>
-      <ScenarioSection :sim="sim" />
-    </section>
-
-    <section class="section">
-      <header>
-        <h2>Просадки и годы</h2>
-        <p>Как глубоко падали части портфеля и как распределялись удачные и неудачные годы.</p>
-      </header>
-      <DrawdownChart :sim="sim" />
-      <div style="height: 16px" />
-      <ReturnsHeatmap :sim="sim" />
-    </section>
-
-    <section class="section">
-      <header>
-        <h2>Кризисы, которые портфель уже пережил</h2>
-        <p>
-          Реальные эпизоды за {{ pageYears }} {{ yearsWord(pageYears) }}: изменение каждой части в PLN (серым — в валюте актива) и портфеля целиком. Здесь
-          видно, какой хедж сработал, а какой — нет.
-        </p>
-      </header>
-      <Episodes :sim="sim" />
-    </section>
-
-    <section class="section" id="stress">
-      <header>
-        <h2>Стресс-тест: кризисы{{ pageYears > 15 ? ' и шоки поверх истории' : ', которых в этих 15 годах не было' }}</h2>
-        <p>
-          Что будет с портфелем сегодня при резком шоке и при десятилетии без роста. Рядом для сравнения — пресеты
-          «Классический» и «S&P + золото» (упор на S&P 500 и золото, который выбирал оптимизатор).
-        </p>
-      </header>
-      <StressTest :sim="sim" />
-    </section>
-
-    <section class="section">
-      <header>
-        <h2>Карта рисков</h2>
-        <p>Ни один актив не защищает от всего. Смысл портфеля — чтобы на каждый риск нашлась часть, которая его гасит.</p>
-      </header>
-      <RiskMatrix :sim="sim" />
-      <div style="height: 16px" />
-      <CorrelationTable :sim="sim" />
-    </section>
-
-    <section class="section">
-      <header>
-        <h2>Валютный риск: злотый как амортизатор и как угроза</h2>
-        <p>
-          {{ Math.round((1 - weights.edo - weights.poland) * 100) }}% портфеля (по цели) — в активах, оценённых в долларах и евро. Курс злотого может как смягчить падение рынка, так и
-          съесть часть роста.
-        </p>
-      </header>
-      <CurrencySection :years="pageYears" />
-    </section>
-
-    <section class="section">
-      <header>
-        <h2>EDO: защитная основа</h2>
-        <p>
-          10-летние облигации Skarbu Państwa: 1-й год — фиксированная ставка, далее инфляция (ноябрь к ноябрю) +
-          маржа, проценты капитализируются раз в год. Цена не колеблется — это якорь портфеля.
-        </p>
-      </header>
-      <EdoSection :sim="sim" />
-    </section>
-
-    <section class="section" id="accounts">
-      <header>
-        <h2>Где держать: IKE, IKZE, OKI и комиссии</h2>
-        <p>
-          Один и тот же портфель в разных «обёртках»: PKO Super IKE, Alior IKE для ETF плюс отдельный счёт для EDO,
-          или без IKE совсем. Считается по тарифам и законам на конец 2026 года.
-        </p>
-      </header>
-      <AccountsSection :ideal="sims.none.total[last]" :weights="weights" :years="pageYears" />
-    </section>
-
-    <section class="section" id="pension">
-      <header>
-        <h2>Пенсия: на сколько хватит</h2>
-        <p>
-          Представим, что пенсия начинается сегодня. Сколько можно снимать каждый месяц, до какого возраста хватит
-          денег и что будет, если уйти раньше 60 — с учётом правил IKE и IKZE.
-        </p>
-      </header>
-      <RetirementSection v-model:saved-years="savedYears" :weights="weights" :mode="mode" />
-    </section>
-
-    <section class="section">
-      <header>
-        <h2>Допущения и источники</h2>
-      </header>
-      <div class="card small notes">
-        <ul>
-          <li>
-            Взносы: {{ pln(START_AMOUNT) }} в начале января {{ firstYear }} и по {{ pln(YEARLY_AMOUNT) }} каждый январь до 2026
-            ({{ pageYears }} {{ contribWord(pageYears) }}). Покупка — по цене закрытия декабря. Ребалансировка (если выбрана) — раз в год в момент
-            взноса. При полной ребалансировке EDO выкупаются досрочно с комиссией из листа эмиссионного (1 zł до EDO0120,
-            2 zł с EDO0121 до EDO0134, с серии EDO0135 — 3 zł, но не больше начисленных процентов); первыми продаются серии с самой
-            низкой маржой.
+    <div class="layout">
+      <nav class="steps" aria-label="Шаги">
+        <p class="steps-head small muted">Пройдено {{ doneCount }} из {{ STEPS.length - 1 }} · можно вернуться к любому шагу</p>
+        <ol ref="stepsList">
+          <li v-for="(s, i) in STEPS" :key="s.key">
+            <a
+              :href="'#' + s.key"
+              class="step-link"
+              :class="{ current: step === s.key, done: visited.has(s.key) && step !== s.key }"
+              :aria-current="step === s.key ? 'step' : undefined"
+              @click.prevent="go(s.key)"
+            >
+              <span class="step-num" aria-hidden="true">{{ visited.has(s.key) && step !== s.key ? '✓' : i + 1 }}</span>
+              <span class="step-text">
+                <span class="step-title">{{ s.title }}<span v-if="s.optional" class="muted small"> · по желанию</span></span>
+                <span v-if="summary[s.key].value" class="step-value" :class="{ todo: summary[s.key].todo, neg: summary[s.key].bad }">{{ summary[s.key].value }}</span>
+                <span v-if="summary[s.key].sub" class="step-sub small muted">{{ summary[s.key].sub }}</span>
+              </span>
+            </a>
           </li>
-          <li v-if="pageYears > 15">
-            Продление истории до 2002 года (данные с декабря 2001): S&P 500 до 2010-09 склеен с SPY (с дивидендами);
-            MSCI World до 2009-09 — 55% SPY + 45% EFA в EUR (через курс FRED DEXUSEU); MSCI Europe до 2009-10 — IEV в EUR;
-            польские акции до 2011-01 — индекс WIG (total return), 2011–2018 — IPOL; курсы USD/PLN и EUR/PLN до 2011-12 —
-            таблицы NBP; ставки 3M — FRED. EDO за 2005–2011 — реальные январские серии EDO0115–EDO0121, за 2002–2004
-            (до запуска EDO в октябре 2004) — экстраполяция по модели EDO с маржой 3,5% первой серии EDO1014 и фактической
-            инфляцией GUS.
-          </li>
-          <li>
-            MSCI World — iShares Core MSCI World UCITS ETF (IWDA, EUR, накопительный); S&P 500 — iShares Core S&P 500
-            UCITS ETF (CSPX, USD, накопительный). Дивиденды уже внутри цены, комиссии фондов учтены. Пересчёт в PLN по
-            месячному курсу.
-          </li>
-          <li>
-            MSCI Europe — iShares Core MSCI Europe UCITS ETF (IMAE, EUR, накопительный) × EUR/PLN. Польские акции —
-            Beta ETF WIG20TR (PLN, накопительный) с 2019 года; раньше его не было, поэтому до 2019 взята доходность
-            iShares MSCI Poland (IPOL, USD) × USD/PLN. В 2019–2026 ряды почти совпадали по движению (корреляция 0,98),
-            но IPOL отставал примерно на 1,7% в год. По умолчанию обе доли — 0%: добавляются ползунками.
-          </li>
-          <li>
-            Золото — цена COMEX × USD/PLN, без хеджирования курса (как iShares Physical Gold на зарубежной бирже).
-            Комиссия фонда (0,12–0,4% в год) здесь не учтена; PZU ETF Gold на GPW — с PLN-хеджем, он посчитан
-            отдельно в разделе «Где держать».
-          </li>
-          <li>
-            EDO — реальные параметры январских серий EDO0122–EDO0136 (листы эмиссионные) и инфляция GUS. Модель сверена с
-            официальными таблицами процентов (EDO0122 → 156,01 zł за 100 zł). Через 10 лет транш реинвестируется в новую
-            серию (без льготной цены обмена 99,90 zł).
-          </li>
-          <li>
-            Все графики выше — до налогов и комиссий брокера. Как они меняют результат в разных счетах (IKE, IKZE, OKI,
-            обычный счёт), посчитано в разделе <a href="#accounts">«Где держать»</a>.
-          </li>
-          <li>
-            Горизонт — до пенсии, досрочное изъятие не планируется. В крайнем случае деньги доступны: ETF и золото
-            продаются за день, EDO можно выкупить досрочно с небольшой комиссией (без потери номинала).
-          </li>
-          <li>Котировки: Yahoo Finance (закрытия месяцев), загружено 2 декабря 2026. Данные зашиты в проект.</li>
-          <li>Прошлые результаты не гарантируют будущих. Это памятка, а не инвестиционная рекомендация.</li>
-        </ul>
+        </ol>
+      </nav>
+
+      <div ref="stageEl" class="stage">
+        <header class="step-head">
+          <p class="small muted">Шаг {{ stepIdx + 1 }} из {{ STEPS.length }} · {{ STEPS[stepIdx].title }}</p>
+          <h2>{{ STEPS[stepIdx].question }}</h2>
+        </header>
+
+        <!-- 1. Портфель -->
+        <div v-show="step === 'portfolio'" class="step-body">
+          <p class="lead muted">
+            Долгосрочные накопления на пенсию, деньги не трогаются до её начала. Старт {{ pln(START_AMOUNT) }}, затем
+            каждый январь ещё {{ pln(YEARLY_AMOUNT) }}, все проценты и дивиденды реинвестируются. Выберите готовый набор
+            или настройте доли — ниже сразу видно, что было бы с таким портфелем за последние {{ pageYears }} {{ yearsWord(pageYears) }}.
+          </p>
+          <div class="card">
+            <div class="alloc">
+              <template v-for="a in ASSETS" :key="a.key">
+                <div v-if="weights[a.key] > 0" class="alloc-seg" :style="{ flex: weights[a.key], background: a.color }">
+                  <span v-if="weights[a.key] >= 0.06">{{ Math.round(weights[a.key] * 100) }}%</span>
+                </div>
+              </template>
+            </div>
+            <div class="legend" style="margin-top: 8px">
+              <template v-for="a in ASSETS" :key="a.key"><span v-if="weights[a.key] > 0"><i class="swatch" :style="{ background: a.color }" />{{ a.full }}</span></template>
+            </div>
+            <WeightSliders v-model="weights" :mode="mode" :years="pageYears" />
+            <div class="horizon-bar">
+              <span class="small muted">Период истории:</span>
+              <div class="seg" role="radiogroup" aria-label="Горизонт истории">
+                <button type="button" role="radio" :aria-checked="pageYears === 15" :class="{ active: pageYears === 15 }" @click="savedYears = 15">
+                  15 лет (2012–2026)
+                </button>
+                <button v-if="pageYears > 15 && pageYears < MAX_YEARS" type="button" role="radio" aria-checked="true" class="active">
+                  {{ pageYears }} {{ yearsWord(pageYears) }} ({{ firstYear }}–2026)
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  :aria-checked="pageYears === MAX_YEARS"
+                  :class="{ active: pageYears === MAX_YEARS }"
+                  @click="savedYears = MAX_YEARS"
+                >
+                  {{ MAX_YEARS }} лет (2002–2026, с прокси)
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <section class="kpis">
+            <div v-for="c in kpiCards" :key="c.label" class="card kpi" :title="c.title">
+              <span class="muted small">{{ c.label }}</span>
+              <b class="big" :class="c.cls">{{ c.value }}</b>
+              <span class="small muted">{{ c.note }}</span>
+            </div>
+          </section>
+          <p class="small muted" style="margin-top: 8px">
+            Режим ребалансировки — «{{ modeInfo.label }}», его выбирают на <a href="#rebalance" @click.prevent="go('rebalance')">следующем шаге</a>.
+          </p>
+
+          <p class="card small caveat">
+            <template v-if="pageYears === 15">
+              <b>Это не прогноз.</b> 2012–2026 — один из лучших периодов для американских акций: S&P 500 давал
+              {{ pct(sp500Cagr) }} в год в злотых, а за 100 лет в среднем — около 10% в год в долларах. Бывали и
+              <a href="#risk-lostDecade">десятилетия без роста</a>. В менее удачные 15 лет итог был бы заметно скромнее — а
+              доля EDO как раз на этот случай.
+            </template>
+            <template v-else>
+              <b>Это не прогноз.</b> За {{ firstYear }}–2026 S&P 500 давал {{ pct(sp500Cagr) }} в год в злотых — в этот
+              период уже вошли <template v-if="firstYear <= 2002">обвал 2002, </template><template v-if="firstYear <= 2008">кризис 2008 года, </template>
+              укрепление злотого 2004–2008 и рост золота 2000-х. До 2009–2010 использованы прокси-фонды (SPY, EFA, IEV, WIG),
+              а EDO за 2002–2004 экстраполированы по марже EDO1014.
+            </template>
+          </p>
+
+          <section class="section">
+            <header>
+              <h3>Как рос портфель</h3>
+              <p>Стоимость каждой части в злотых по закрытию месяца. Ступенчатая линия — сумма собственных взносов.</p>
+            </header>
+            <ValueChart :sim="sim" :infl-contrib="inflContrib" />
+          </section>
+        </div>
+
+        <!-- 2. Ребалансировка -->
+        <div v-show="step === 'rebalance'" class="step-body">
+          <p class="lead muted">
+            Те же взносы и те же котировки, разница только в том, как поддерживаются целевые веса. Перекладывание — раз
+            в год, в январе, вместе со взносом. Выбранный режим пересчитывает все шаги.
+          </p>
+          <RebalanceSection v-model="mode" :sims="sims" />
+          <section class="section">
+            <header>
+              <h3>Доли: цель и реальность</h3>
+              <p>Как далеко портфель ушёл от целевых {{ weightsLabel(weights) }} в режиме «{{ modeInfo.label }}».</p>
+            </header>
+            <WeightsSection :sim="sim" :mode-info="modeInfo" />
+          </section>
+        </div>
+
+        <!-- 3. Проверка на прочность -->
+        <div v-show="step === 'stress'" class="step-body">
+          <p class="lead muted">
+            Посмотрите на худшие моменты. Если они выглядят слишком страшно — <a href="#portfolio" @click.prevent="go('portfolio')">вернитесь к долям</a>
+            и добавьте EDO: все шаги пересчитаются.
+          </p>
+          <section class="section first">
+            <header>
+              <h3>Просадки и годы</h3>
+              <p>Как глубоко падали части портфеля и как распределялись удачные и неудачные годы.</p>
+            </header>
+            <DrawdownChart :sim="sim" />
+            <div style="height: 16px" />
+            <ReturnsHeatmap :sim="sim" />
+          </section>
+          <section class="section">
+            <header>
+              <h3>Кризисы, которые портфель уже пережил</h3>
+              <p>
+                Реальные эпизоды за {{ pageYears }} {{ yearsWord(pageYears) }}: изменение каждой части в PLN (серым — в валюте актива) и портфеля целиком. Здесь
+                видно, какой хедж сработал, а какой — нет.
+              </p>
+            </header>
+            <Episodes :sim="sim" />
+          </section>
+          <section class="section">
+            <header>
+              <h3>Стресс-тест: кризисы{{ pageYears > 15 ? ' и шоки поверх истории' : ', которых в этих 15 годах не было' }}</h3>
+              <p>
+                Что будет с портфелем сегодня при резком шоке и при десятилетии без роста. Рядом для сравнения — пресеты
+                «Классический» и «S&P + золото» (упор на S&P 500 и золото, который выбирал оптимизатор).
+              </p>
+            </header>
+            <StressTest :sim="sim" />
+          </section>
+        </div>
+
+        <!-- 4. Как это работает -->
+        <div v-show="step === 'why'" class="step-body">
+          <p class="lead muted">
+            Справочный шаг: решений здесь нет, его можно пропустить. Он объясняет, почему портфель собран из разных частей
+            и от чего каждая защищает.
+          </p>
+          <section class="section first">
+            <header>
+              <h3>Зачем смешивать</h3>
+              <p>Сравнение с вариантами «всё в один актив» при тех же взносах и датах.</p>
+            </header>
+            <ScenarioSection :sim="sim" />
+          </section>
+          <section class="section">
+            <header>
+              <h3>Карта рисков</h3>
+              <p>Ни один актив не защищает от всего. Смысл портфеля — чтобы на каждый риск нашлась часть, которая его гасит.</p>
+            </header>
+            <RiskMatrix :sim="sim" />
+            <div style="height: 16px" />
+            <CorrelationTable :sim="sim" />
+          </section>
+          <section class="section">
+            <header>
+              <h3>Валютный риск: злотый как амортизатор и как угроза</h3>
+              <p>
+                {{ Math.round((1 - weights.edo - weights.poland) * 100) }}% портфеля (по цели) — в активах, оценённых в долларах и евро. Курс злотого может как смягчить падение рынка, так и
+                съесть часть роста.
+              </p>
+            </header>
+            <CurrencySection :years="pageYears" />
+          </section>
+          <section class="section">
+            <header>
+              <h3>EDO: защитная основа</h3>
+              <p>
+                10-летние облигации Skarbu Państwa: 1-й год — фиксированная ставка, далее инфляция (ноябрь к ноябрю) +
+                маржа, проценты капитализируются раз в год. Цена не колеблется — это якорь портфеля.
+              </p>
+            </header>
+            <EdoSection :sim="sim" />
+          </section>
+        </div>
+
+        <!-- 5. Где держать -->
+        <div v-show="step === 'accounts'" class="step-body">
+          <p class="lead muted">
+            Один и тот же портфель в разных «обёртках»: PKO Super IKE, Alior IKE для ETF плюс отдельный счёт для EDO,
+            или без IKE совсем. Считается по тарифам и законам на конец 2026 года. Отметьте кружком свой вариант —
+            шаг «Пенсия» посчитает по нему.
+          </p>
+          <AccountsSection :ideal="sims.none.total[last]" :weights="weights" :years="pageYears" @summary="accountsSum = $event" />
+        </div>
+
+        <!-- 6. Пенсия -->
+        <div v-show="step === 'pension'" class="step-body">
+          <p class="lead muted">
+            Представим, что пенсия начинается сегодня. Сколько можно снимать каждый месяц, до какого возраста хватит
+            денег и что будет, если уйти раньше 60 — с учётом правил IKE и IKZE.
+          </p>
+          <RetirementSection v-model:saved-years="savedYears" :weights="weights" :mode="mode" @summary="pensionSum = $event" />
+        </div>
+
+        <!-- 7. Итог -->
+        <div v-show="step === 'summary'" class="step-body">
+          <div class="plan">
+            <div v-for="(s, i) in STEPS.slice(0, -1)" :key="s.key" class="card plan-item" :class="{ muted: s.optional }">
+              <span class="small muted">{{ i + 1 }}. {{ s.title }}</span>
+              <b :class="{ todo: summary[s.key].todo, neg: summary[s.key].bad }">{{ summary[s.key].value }}</b>
+              <span class="small muted">{{ summary[s.key].sub }}</span>
+              <button type="button" class="link-btn" @click="go(s.key)">{{ s.optional ? 'Открыть' : 'Изменить' }}</button>
+            </div>
+          </div>
+
+          <section class="kpis">
+            <div v-for="c in kpiCards" :key="c.label" class="card kpi" :title="c.title">
+              <span class="muted small">{{ c.label }}</span>
+              <b class="big" :class="c.cls">{{ c.value }}</b>
+              <span class="small muted">{{ c.note }}</span>
+            </div>
+          </section>
+
+          <section class="section">
+            <header>
+              <h3>Допущения и источники</h3>
+            </header>
+            <div class="card small notes">
+              <ul>
+                <li>
+                  Взносы: {{ pln(START_AMOUNT) }} в начале января {{ firstYear }} и по {{ pln(YEARLY_AMOUNT) }} каждый январь до 2026
+                  ({{ pageYears }} {{ contribWord(pageYears) }}). Покупка — по цене закрытия декабря. Ребалансировка (если выбрана) — раз в год в момент
+                  взноса. При полной ребалансировке EDO выкупаются досрочно с комиссией из листа эмиссионного (1 zł до EDO0120,
+                  2 zł с EDO0121 до EDO0134, с серии EDO0135 — 3 zł, но не больше начисленных процентов); первыми продаются серии с самой
+                  низкой маржой.
+                </li>
+                <li v-if="pageYears > 15">
+                  Продление истории до 2002 года (данные с декабря 2001): S&P 500 до 2010-09 склеен с SPY (с дивидендами);
+                  MSCI World до 2009-09 — 55% SPY + 45% EFA в EUR (через курс FRED DEXUSEU); MSCI Europe до 2009-10 — IEV в EUR;
+                  польские акции до 2011-01 — индекс WIG (total return), 2011–2018 — IPOL; курсы USD/PLN и EUR/PLN до 2011-12 —
+                  таблицы NBP; ставки 3M — FRED. EDO за 2005–2011 — реальные январские серии EDO0115–EDO0121, за 2002–2004
+                  (до запуска EDO в октябре 2004) — экстраполяция по модели EDO с маржой 3,5% первой серии EDO1014 и фактической
+                  инфляцией GUS.
+                </li>
+                <li>
+                  MSCI World — iShares Core MSCI World UCITS ETF (IWDA, EUR, накопительный); S&P 500 — iShares Core S&P 500
+                  UCITS ETF (CSPX, USD, накопительный). Дивиденды уже внутри цены, комиссии фондов учтены. Пересчёт в PLN по
+                  месячному курсу.
+                </li>
+                <li>
+                  MSCI Europe — iShares Core MSCI Europe UCITS ETF (IMAE, EUR, накопительный) × EUR/PLN. Польские акции —
+                  Beta ETF WIG20TR (PLN, накопительный) с 2019 года; раньше его не было, поэтому до 2019 взята доходность
+                  iShares MSCI Poland (IPOL, USD) × USD/PLN. В 2019–2026 ряды почти совпадали по движению (корреляция 0,98),
+                  но IPOL отставал примерно на 1,7% в год. По умолчанию обе доли — 0%: добавляются ползунками.
+                </li>
+                <li>
+                  Золото — цена COMEX × USD/PLN, без хеджирования курса (как iShares Physical Gold на зарубежной бирже).
+                  Комиссия фонда (0,12–0,4% в год) здесь не учтена; PZU ETF Gold на GPW — с PLN-хеджем, он посчитан
+                  отдельно в разделе «Где держать».
+                </li>
+                <li>
+                  EDO — реальные параметры январских серий EDO0122–EDO0136 (листы эмиссионные) и инфляция GUS. Модель сверена с
+                  официальными таблицами процентов (EDO0122 → 156,01 zł за 100 zł). Через 10 лет транш реинвестируется в новую
+                  серию (без льготной цены обмена 99,90 zł).
+                </li>
+                <li>
+                  Все графики выше — до налогов и комиссий брокера. Как они меняют результат в разных счетах (IKE, IKZE, OKI,
+                  обычный счёт), посчитано в разделе <a href="#accounts">«Где держать»</a>.
+                </li>
+                <li>
+                  Горизонт — до пенсии, досрочное изъятие не планируется. В крайнем случае деньги доступны: ETF и золото
+                  продаются за день, EDO можно выкупить досрочно с небольшой комиссией (без потери номинала).
+                </li>
+                <li>Котировки: Yahoo Finance (закрытия месяцев), загружено 2 декабря 2026. Данные зашиты в проект.</li>
+                <li>Прошлые результаты не гарантируют будущих. Это памятка, а не инвестиционная рекомендация.</li>
+              </ul>
+            </div>
+          </section>
+        </div>
+
+        <nav class="step-nav" aria-label="Навигация по шагам">
+          <button v-if="prevStep" type="button" class="btn" @click="go(prevStep.key)">← {{ prevStep.title }}</button>
+          <span v-else />
+          <button v-if="nextStep" type="button" class="btn primary" @click="go(nextStep.key)">
+            {{ nextStep.optional ? 'Далее' : 'Дальше' }}: {{ nextStep.title }} →
+          </button>
+          <button v-else type="button" class="btn" @click="go('portfolio')">↺ Пройти заново с начала</button>
+        </nav>
       </div>
-    </section>
+    </div>
   </main>
 </template>
 
@@ -425,22 +587,184 @@ const lastMonth = computed(() => monthLabel(sims.value.none.months[last.value]))
   margin-bottom: 8px;
 }
 .lead {
-  margin-top: 12px;
+  font-size: 16px;
+  max-width: 760px;
+  margin-bottom: 16px;
+}
+
+/* ---------- раскладка: шаги слева, содержимое справа ---------- */
+.layout {
+  display: grid;
+  grid-template-columns: 270px minmax(0, 1fr);
+  gap: 28px;
+  margin-top: 24px;
+  align-items: start;
+}
+.steps {
+  position: sticky;
+  top: 16px;
+}
+.steps-head {
+  margin-bottom: 8px;
+}
+.steps ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.step-link {
+  display: flex;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  color: var(--text);
+  text-decoration: none;
+}
+.step-link:hover {
+  background: var(--surface-2);
+}
+.step-link.current {
+  background: var(--surface);
+  border-color: var(--series-1);
+  box-shadow: inset 0 0 0 1px var(--series-1);
+}
+.step-link:focus-visible {
+  outline: 2px solid var(--series-1);
+  outline-offset: 2px;
+}
+.step-num {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text-2);
+}
+.step-link.current .step-num {
+  background: var(--series-1);
+  border-color: var(--series-1);
+  color: #fff;
+}
+.step-link.done .step-num {
+  color: var(--good-text);
+  border-color: var(--good-text);
+}
+.step-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.35;
+}
+.step-title {
+  font-weight: 600;
+  font-size: 14px;
+}
+.step-value {
+  font-size: 13px;
+}
+.step-sub {
+  font-size: 12px;
+}
+.todo {
+  color: var(--bad-text);
+  font-weight: 400;
+}
+
+.step-head {
+  margin-bottom: 12px;
+}
+.step-head h2 {
+  margin-top: 2px;
+  font-size: 26px;
+}
+.section {
+  margin-top: 36px;
+}
+.section.first {
+  margin-top: 8px;
+}
+.section > header h3 {
+  font-size: 19px;
+}
+
+.step-nav {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 40px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}
+.btn {
+  font: inherit;
+  font-size: 14px;
+  padding: 10px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+.btn:hover {
+  border-color: var(--axis);
+}
+.btn.primary {
+  background: var(--series-1);
+  border-color: var(--series-1);
+  color: #fff;
+  font-weight: 600;
+}
+.btn:focus-visible {
+  outline: 2px solid var(--series-1);
+  outline-offset: 2px;
+}
+.link-btn {
+  align-self: flex-start;
+  margin-top: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  color: var(--series-1);
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+/* ---------- итог ---------- */
+.plan {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+  gap: 12px;
+}
+.plan-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 16px;
+}
+.plan-item b {
   font-size: 16px;
 }
-.mode-note {
-  margin-top: 12px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-}
+
+/* ---------- шаг «Портфель» ---------- */
 .horizon-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
-  margin-top: 14px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--grid);
 }
 .seg {
   display: inline-flex;
@@ -473,7 +797,6 @@ const lastMonth = computed(() => monthLabel(sims.value.none.months[last.value]))
 .alloc {
   display: flex;
   gap: 2px;
-  margin-top: 20px;
   height: 36px;
   border-radius: 10px;
   overflow: hidden;
@@ -501,35 +824,18 @@ const lastMonth = computed(() => monthLabel(sims.value.none.months[last.value]))
 }
 .kpis {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 12px;
-  margin-top: 28px;
-}
-@media (min-width: 640px) {
-  .kpis {
-    grid-template-columns: repeat(3, 1fr);
-  }
-}
-@media (min-width: 1100px) {
-  .kpis {
-    grid-template-columns: repeat(7, 1fr);
-    gap: 10px;
-  }
-  .kpis .kpi {
-    padding: 14px;
-  }
-  .kpis .big {
-    font-size: 19px;
-  }
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
+  gap: 10px;
+  margin-top: 20px;
 }
 .kpi {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 16px;
+  padding: 14px;
 }
 .big {
-  font-size: 22px;
+  font-size: 19px;
   letter-spacing: -0.01em;
 }
 .notes ul {
@@ -538,5 +844,46 @@ const lastMonth = computed(() => monthLabel(sims.value.none.months[last.value]))
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+/* ---------- узкий экран: шаги — горизонтальная полоса сверху ---------- */
+@media (max-width: 960px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .steps {
+    top: 0;
+    z-index: 5;
+    margin: 0 -16px;
+    padding: 8px 16px;
+    background: var(--page);
+    border-bottom: 1px solid var(--border);
+  }
+  .steps-head {
+    display: none;
+  }
+  .steps ol {
+    position: relative;
+    flex-direction: row;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .step-link {
+    flex: none;
+    width: 170px;
+    padding: 6px 8px;
+  }
+  .step-sub {
+    display: none;
+  }
+  .step-value {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .step-head h2 {
+    font-size: 22px;
+  }
 }
 </style>
