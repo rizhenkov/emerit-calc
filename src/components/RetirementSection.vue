@@ -10,6 +10,7 @@ import { SKALA, LIMITS_2027, STRUCTURES, TARIFF, skalaTax } from '../data/accoun
 import { simulateStructure } from '../model/accounts.js'
 import { accountChoice, taxOpts, taxOf } from '../state/accountChoice.js'
 import { retire } from '../state/plan.js'
+import { retirementParams } from '../model/retirementParams.js'
 import { CURRENT_RATE_GAP } from '../model/instruments.js'
 import { pln, kpln, pct, monthLabel, yearsWord } from '../format.js'
 
@@ -99,41 +100,8 @@ const gapLabel = `${CURRENT_RATE_GAP >= 0 ? '+' : '−'}${Math.abs(CURRENT_RATE_
 const split = computed(() => splitContributions(f.wrapper, f.start, f.yearly, savedYears.value))
 const basis = computed(() => split.value.ike + split.value.ikze + split.value.taxable)
 
-function paramsFor(weights) {
-  const common = {
-    monthly: f.monthly,
-    age: f.age,
-    targetAge: Math.max(f.targetAge, f.age + 1),
-    haircut: f.haircut,
-    zus: f.zus,
-    zusAge: f.zusAge,
-    savedYears: savedYears.value,
-    plan: planOf(f),
-  }
-  if (chosen.value) {
-    const r = simulateStructure(chosen.value, { tax: taxOf(taxOpts), weights, startYears: savedYears.value, start: f.start, yearly: f.yearly })
-    const pots = r.pots.filter((x) => x.value > 0.5)
-    return {
-      ...common,
-      capital: pots.reduce((a, x) => a + x.value, 0),
-      basis: pots.reduce((a, x) => a + x.basis, 0),
-      pots,
-      contributed: r.contributed,
-      refunds: r.refunds,
-      ikeOverflow: r.ikeOverflow,
-      edoOverflow: r.edoOverflow,
-      weights,
-    }
-  }
-  const s = simulate(weights, props.mode, { startYears: savedYears.value, start: f.start, yearly: f.yearly })
-  return {
-    capital: s.total[s.total.length - 1],
-    basis: basis.value,
-    split: split.value,
-    weights: s.weights,
-    ...common,
-  }
-}
+const paramsFor = (weights) =>
+  retirementParams({ weights, mode: props.mode, inputs: f, savedYears: savedYears.value, structure: chosen.value, tax: taxOf(taxOpts) })
 
 const params = computed(() => paramsFor(props.weights))
 const res = computed(() => runRetirement(params.value, { detail: true }))
