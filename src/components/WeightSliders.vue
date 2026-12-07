@@ -7,7 +7,7 @@ import { kpln, pct } from '../format.js'
 // Доли в процентах (целые). Каждый ползунок двигается сам по себе: остальные не подстраиваются.
 // Пока сумма не равна 100%, страница показывает последний набор долей, где сумма была ровно 100%.
 const weights = defineModel({ type: Object, required: true })
-const props = defineProps({ mode: { type: String, default: 'none' }, years: { type: Number, default: 15 } })
+const props = defineProps({ mode: { type: String, default: 'none' }, years: { type: Number, default: 15 }, start: Number, yearly: Number })
 const KEYS = ASSETS.map((a) => a.key)
 const toPct = (w) => Object.fromEntries(KEYS.map((k) => [k, Math.round((w[k] || 0) * 100)]))
 
@@ -27,7 +27,7 @@ function setShare(key, raw) {
 // Пресеты: итог и просадка — в выбранном режиме ребалансировки
 const presets = computed(() =>
   PRESETS.map((p) => {
-    const s = simulate(p.weights, props.mode, { startYears: props.years })
+    const s = simulate(p.weights, props.mode, { startYears: props.years, start: props.start, yearly: props.yearly })
     const pc = toPct(p.weights)
     return {
       ...p,

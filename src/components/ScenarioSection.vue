@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import EChart from './EChart.vue'
 import { useTheme, baseChart, timeAxis, valueAxis } from '../composables/theme.js'
-import { simulate, portfolioXirr, maxDrawdown, annualVolatility, weightsLabel } from '../model/portfolio.js'
+import { simulate, portfolioXirr, maxDrawdown, annualVolatility, weightsLabel, contribOf } from '../model/portfolio.js'
 import { pln, kpln, pct, monthLabel } from '../format.js'
 
 const props = defineProps({ sim: Object })
@@ -19,7 +19,7 @@ const SINGLE_DEFS = [
 
 // «Всё в один актив» от режима ребалансировки не зависит, но зависит от горизонта лет
 const singleSims = computed(() =>
-  SINGLE_DEFS.map((d) => ({ ...d, sim: simulate({ [d.key]: 1 }, 'none', { startYears: props.sim.years }) })),
+  SINGLE_DEFS.map((d) => ({ ...d, sim: simulate({ [d.key]: 1 }, 'none', contribOf(props.sim)) })),
 )
 
 const scenarios = computed(() => {

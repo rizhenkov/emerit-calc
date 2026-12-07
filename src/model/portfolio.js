@@ -258,6 +258,9 @@ export function simulate(
 }
 
 // Индекс CPI (ноябрь к ноябрю) — для «вклады в сегодняшних злотых»
+/** Параметры взносов из готового расчёта — чтобы посчитать другие доли с теми же взносами и горизонтом */
+export const contribOf = (sim) => ({ startYears: sim.years, start: sim.startAmount, yearly: sim.yearlyAmount })
+
 export function inflationAdjustedContributions(startYears = DEFAULT_YEARS, start = START_AMOUNT, yearly = YEARLY_AMOUNT) {
   const years = Math.min(MAX_YEARS, Math.max(1, Math.round(startYears)))
   const offset = CONTRIBUTION_IDX[MAX_YEARS - years]

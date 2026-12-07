@@ -1,13 +1,13 @@
 <script setup>
 import { computed, watchEffect } from 'vue'
-import { STRUCTURES, RYCZALT_RATES, ACCOUNT_FACTS, ACCOUNT_SOURCES, TARIFF, ikzeRefund, ikzeLimit, SKALA, skalaTax } from '../data/accounts.js'
+import { STRUCTURES, RYCZALT_RATES, ACCOUNT_FACTS, ACCOUNT_SOURCES, TARIFF, ikzeRefund, ikzeLimit, SKALA, skalaTax, LIMITS_2027 } from '../data/accounts.js'
 import { simulateStructure } from '../model/accounts.js'
 import { startYearOf } from '../model/portfolio.js'
 import { VENUE_PRICES_BASE, VENUE_PRICES_NO_HEDGE } from '../model/instruments.js'
 import { pln, pct, kpln, yearsWord } from '../format.js'
 import { taxOpts as opts, accountChoice, taxOf } from '../state/accountChoice.js'
 
-const props = defineProps({ ideal: Number, weights: Object, years: { type: Number, default: 15 } })
+const props = defineProps({ ideal: Number, weights: Object, years: { type: Number, default: 15 }, start: Number, yearly: Number })
 // Итог блока для сводки шагов: выбранный вариант (или null) и лучший по сумме на руки
 const emit = defineEmits(['summary'])
 const startYear = computed(() => startYearOf(props.years))
@@ -35,7 +35,7 @@ const regimeNote = computed(() => {
 const results = computed(() => {
   const rows = STRUCTURES.filter((s) => opts.ikze || !s.ikze).map((s) => ({
     ...s,
-    r: simulateStructure(s, { tax: tax.value, weights: props.weights, startYears: props.years }),
+    r: simulateStructure(s, { tax: tax.value, weights: props.weights, startYears: props.years, start: props.start, yearly: props.yearly }),
   }))
   const base = rows.find((x) => x.key === 'superike').r.net
   return rows.map((x) => ({ ...x, vsSuper: x.r.net - base, vsIdeal: x.r.net - props.ideal }))
@@ -60,9 +60,9 @@ const barW = (v) => ((v - axisMin.value) / (maxNet.value - axisMin.value)) * 100
 const SUPER = STRUCTURES.find((s) => s.key === 'superike')
 const gpwEffect = computed(() => {
   const w = props.weights
-  const base = simulateStructure(SUPER, { prices: VENUE_PRICES_BASE, weights: w, startYears: props.years }).net
-  const noHedge = simulateStructure(SUPER, { prices: VENUE_PRICES_NO_HEDGE, weights: w, startYears: props.years }).net
-  const actual = simulateStructure(SUPER, { weights: w, startYears: props.years }).net
+  const base = simulateStructure(SUPER, { prices: VENUE_PRICES_BASE, weights: w, startYears: props.years, start: props.start, yearly: props.yearly }).net
+  const noHedge = simulateStructure(SUPER, { prices: VENUE_PRICES_NO_HEDGE, weights: w, startYears: props.years, start: props.start, yearly: props.yearly }).net
+  const actual = simulateStructure(SUPER, { weights: w, startYears: props.years, start: props.start, yearly: props.yearly }).net
   return { ter: noHedge - base, hedge: actual - noHedge }
 })
 const edoPct = computed(() => Math.round(props.weights.edo * 100))
@@ -141,7 +141,9 @@ const rateBtn = (r) => String(+(r * 100).toFixed(1)).replace('.', ',') + '%'
       <template v-else>IKZE не учитывается: сравниваются только IKE, OKI и обычные счета, никаких вычетов.</template>
     </p>
     <p class="small muted" style="margin-bottom: 14px">
-      Те же взносы 25 000 zł в год и те же котировки {{ startYear }}–2026, но с комиссиями, сборами и налогами каждого
+      Те же взносы ({{ pln(start) }} на старте, затем {{ pln(yearly) }} в год<template v-if="yearly > LIMITS_2027.ike"> — больше лимита
+      IKE {{ pln(LIMITS_2027.ike) }}, излишек уходит на обычный счёт</template><template v-else-if="yearly > 0"> — целиком помещается в
+      лимит IKE {{ pln(LIMITS_2027.ike) }}</template>) и те же котировки {{ startYear }}–2026, но с комиссиями, сборами и налогами каждого
       варианта. Итог — если в ноябре 2026 всё продать и вывести (условия IKE/IKZE по возрасту считаем выполненными).
       Шкала начинается с {{ kpln(axisMin) }} zł.
     </p>

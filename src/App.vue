@@ -20,7 +20,7 @@ import {
 } from './model/portfolio.js'
 import { pln, kpln, signedPln, pct, monthLabel, yearsWord, contribWord } from './format.js'
 import { PRESETS } from './data/presets.js'
-import { weights, mode, savedYears } from './state/plan.js'
+import { weights, mode, savedYears, retire } from './state/plan.js'
 import { shareLink, openedFromLink } from './state/shareUrl.js'
 import ValueChart from './components/ValueChart.vue'
 import WeightsSection from './components/WeightsSection.vue'
@@ -42,11 +42,28 @@ import RetirementSection from './components/RetirementSection.vue'
 const pageYears = computed(() => Math.max(DEFAULT_YEARS, savedYears.value))
 
 // Все три режима считаются сразу — переключатель режима только выбирает, какой показывать.
-const sims = computed(() => Object.fromEntries(MODES.map((m) => [m.key, simulate(weights.value, m.key, { startYears: pageYears.value })])))
+// Взносы — общие для всей страницы (поля на шаге «Портфель»; пенсия считает по ним же)
+const contrib = computed(() => ({ start: retire.start, yearly: retire.yearly }))
+const sims = computed(() =>
+  Object.fromEntries(MODES.map((m) => [m.key, simulate(weights.value, m.key, { startYears: pageYears.value, ...contrib.value })])),
+)
+const clampInt = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round(Number(v) || 0)))
+/** Изменить взнос; оба взноса нулевыми быть не могут — тогда нечего считать */
+function setContrib(key, ev) {
+  const v = clampInt(ev.target.value, 0, key === 'start' ? 1e8 : 1e7)
+  const other = key === 'start' ? retire.yearly : retire.start
+  if (v + other <= 0) {
+    ev.target.value = retire[key]
+    return
+  }
+  retire[key] = v
+  ev.target.value = v
+}
+const setYears = (v) => (savedYears.value = clampInt(v, 1, MAX_YEARS))
 
 const sim = computed(() => sims.value[mode.value])
 const modeInfo = computed(() => MODES.find((m) => m.key === mode.value))
-const inflContrib = computed(() => inflationAdjustedContributions(pageYears.value))
+const inflContrib = computed(() => inflationAdjustedContributions(pageYears.value, contrib.value.start, contrib.value.yearly))
 const last = computed(() => sims.value.none.total.length - 1)
 
 const kpi = computed(() => {
@@ -203,7 +220,7 @@ const summary = computed(() => {
   return {
     portfolio: {
       value: presetName.value ? `«${presetName.value}»` : 'Свои доли',
-      sub: `${weightsLabel(weights.value)} · история ${pageYears.value} ${yearsWord(pageYears.value)}`,
+      sub: `${weightsLabel(weights.value)} · ${kpln(contrib.value.start)} + ${kpln(contrib.value.yearly)} в год · ${savedYears.value} ${yearsWord(savedYears.value)}`,
     },
     rebalance: { value: `«${modeInfo.value.label}»`, sub: `итог ${kpln(k.total)} zł · ${pct(k.xirr)} в год` },
     stress: { value: `просадка ${pct(k.mdd)}`, sub: `худший год ${pct(k.worstYear.r, true)} (${k.worstYear.year})` },
@@ -291,8 +308,8 @@ const doneCount = computed(() => STEPS.filter((s) => s.key !== 'summary' && visi
         <!-- 1. Портфель -->
         <div v-show="step === 'portfolio'" class="step-body">
           <p class="lead muted">
-            Долгосрочные накопления на пенсию, деньги не трогаются до её начала. Старт {{ pln(START_AMOUNT) }}, затем
-            каждый январь ещё {{ pln(YEARLY_AMOUNT) }}, все проценты и дивиденды реинвестируются. Выберите готовый набор
+            Долгосрочные накопления на пенсию, деньги не трогаются до её начала. Старт {{ pln(contrib.start) }}, затем
+            каждый январь ещё {{ pln(contrib.yearly) }}, все проценты и дивиденды реинвестируются. Выберите готовый набор
             или настройте доли — ниже сразу видно, что было бы с таким портфелем за последние {{ pageYears }} {{ yearsWord(pageYears) }}.
           </p>
           <p class="small edo-note">
@@ -302,7 +319,36 @@ const doneCount = computed(() => STEPS.filter((s) => s.key !== 'summary' && visi
             зарубежные ETF и золото (<a href="#risk-plnCrisis" @click.prevent="go('risk-plnCrisis')">кризис злотого →</a>).
             <a href="#edo" @click.prevent="go('edo')">Подробнее об EDO →</a>
           </p>
-          <div class="card">
+          <div class="card contrib">
+            <h3>Сколько вкладываете</h3>
+            <div class="contrib-grid">
+              <label class="cfld">
+                <span class="small muted">На старте, в январе {{ startYearOf(savedYears) }}</span>
+                <span class="cin"><input type="number" min="0" step="1000" :value="contrib.start" @change="setContrib('start', $event)" /> zł</span>
+              </label>
+              <label class="cfld">
+                <span class="small muted">Каждый следующий январь</span>
+                <span class="cin"><input type="number" min="0" step="1000" :value="contrib.yearly" @change="setContrib('yearly', $event)" /> zł</span>
+                <span class="small muted">≈ {{ pln(contrib.yearly / 12) }} в месяц</span>
+              </label>
+              <label class="cfld">
+                <span class="small muted">Сколько лет копите</span>
+                <span class="cin">
+                  <input type="range" min="1" :max="MAX_YEARS" :value="savedYears" @change="setYears($event.target.value)" />
+                  <b class="num">{{ savedYears }}</b>
+                </span>
+                <span class="small muted">
+                  <template v-if="savedYears < 15">
+                    пенсия считается по {{ savedYears }} {{ yearsWord(savedYears) }}, а графики на странице — по 15 годам (2012–2026), чтобы было что показать
+                  </template>
+                  <template v-else-if="savedYears > 15">с {{ firstYear }} года: 2002–2011 — по прокси-рядам и модели EDO</template>
+                  <template v-else>с 2012 года — реальные котировки</template>
+                </span>
+              </label>
+            </div>
+          </div>
+
+          <div class="card" style="margin-top: 12px">
             <div class="alloc">
               <template v-for="a in ASSETS" :key="a.key">
                 <div v-if="weights[a.key] > 0" class="alloc-seg" :style="{ flex: weights[a.key], background: a.color }">
@@ -313,27 +359,7 @@ const doneCount = computed(() => STEPS.filter((s) => s.key !== 'summary' && visi
             <div class="legend" style="margin-top: 8px">
               <template v-for="a in ASSETS" :key="a.key"><span v-if="weights[a.key] > 0"><i class="swatch" :style="{ background: a.color }" />{{ a.full }}</span></template>
             </div>
-            <WeightSliders v-model="weights" :mode="mode" :years="pageYears" />
-            <div class="horizon-bar">
-              <span class="small muted">Период истории:</span>
-              <div class="seg" role="radiogroup" aria-label="Горизонт истории">
-                <button type="button" role="radio" :aria-checked="pageYears === 15" :class="{ active: pageYears === 15 }" @click="savedYears = 15">
-                  15 лет (2012–2026)
-                </button>
-                <button v-if="pageYears > 15 && pageYears < MAX_YEARS" type="button" role="radio" aria-checked="true" class="active">
-                  {{ pageYears }} {{ yearsWord(pageYears) }} ({{ firstYear }}–2026)
-                </button>
-                <button
-                  type="button"
-                  role="radio"
-                  :aria-checked="pageYears === MAX_YEARS"
-                  :class="{ active: pageYears === MAX_YEARS }"
-                  @click="savedYears = MAX_YEARS"
-                >
-                  {{ MAX_YEARS }} лет (2002–2026, с прокси)
-                </button>
-              </div>
-            </div>
+            <WeightSliders v-model="weights" :mode="mode" :years="pageYears" :start="contrib.start" :yearly="contrib.yearly" />
           </div>
 
           <section class="kpis">
@@ -476,7 +502,7 @@ const doneCount = computed(() => STEPS.filter((s) => s.key !== 'summary' && visi
             или без IKE совсем. Считается по тарифам и законам на конец 2026 года. Отметьте кружком свой вариант —
             шаг «Пенсия» посчитает по нему.
           </p>
-          <AccountsSection :ideal="sims.none.total[last]" :weights="weights" :years="pageYears" @summary="accountsSum = $event" />
+          <AccountsSection :ideal="sims.none.total[last]" :weights="weights" :years="pageYears" :start="contrib.start" :yearly="contrib.yearly" @summary="accountsSum = $event" />
         </div>
 
         <!-- 6. Пенсия -->
@@ -518,7 +544,7 @@ const doneCount = computed(() => STEPS.filter((s) => s.key !== 'summary' && visi
             <div class="card small notes">
               <ul>
                 <li>
-                  Взносы: {{ pln(START_AMOUNT) }} в начале января {{ firstYear }} и по {{ pln(YEARLY_AMOUNT) }} каждый январь до 2026
+                  Взносы: {{ pln(contrib.start) }} в начале января {{ firstYear }} и по {{ pln(contrib.yearly) }} каждый январь до 2026
                   ({{ pageYears }} {{ contribWord(pageYears) }}). Покупка — по цене закрытия декабря. Ребалансировка (если выбрана) — раз в год в момент
                   взноса. При полной ребалансировке EDO выкупаются досрочно с комиссией из листа эмиссионного (1 zł до EDO0120,
                   2 zł с EDO0121 до EDO0134, с серии EDO0135 — 3 zł, но не больше начисленных процентов); первыми продаются серии с самой
@@ -802,14 +828,36 @@ const doneCount = computed(() => STEPS.filter((s) => s.key !== 'summary' && visi
 }
 
 /* ---------- шаг «Портфель» ---------- */
-.horizon-bar {
+.contrib h3 {
+  font-size: 16px;
+  margin-bottom: 10px;
+}
+.contrib-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 12px 20px;
+}
+.cfld {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 4px;
+}
+.cin {
+  display: flex;
   align-items: center;
-  gap: 8px 12px;
-  margin-top: 16px;
-  padding-top: 14px;
-  border-top: 1px solid var(--grid);
+  gap: 8px;
+}
+.cin input[type='number'] {
+  width: 130px;
+  font: inherit;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+.cin input[type='range'] {
+  flex: 1;
 }
 .seg {
   display: inline-flex;

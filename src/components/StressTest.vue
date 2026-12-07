@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-import { ASSETS, YEARLY_AMOUNT, DEFAULT_WEIGHTS, simulate, weightsLabel } from '../model/portfolio.js'
+import { ASSETS, YEARLY_AMOUNT, DEFAULT_WEIGHTS, simulate, weightsLabel, contribOf } from '../model/portfolio.js'
 import { SHOCKS, LOST_DECADE, assetShock, applyShock, lostDecade } from '../model/stress.js'
 import { pln, signedPln, pct } from '../format.js'
 import { presetByKey } from '../data/presets.js'
@@ -17,13 +17,13 @@ const portfolios = computed(() => {
     list.push({
       key: 'default',
       label: 'Классический ' + weightsLabel(DEFAULT_WEIGHTS),
-      sim: simulate(DEFAULT_WEIGHTS, props.sim.mode, { startYears: props.sim.years }),
+      sim: simulate(DEFAULT_WEIGHTS, props.sim.mode, contribOf(props.sim)),
     })
   if (!same(props.sim.weights, HEAVY))
     list.push({
       key: 'heavy',
       label: 'S&P + золото ' + weightsLabel(HEAVY),
-      sim: simulate(HEAVY, props.sim.mode, { startYears: props.sim.years }),
+      sim: simulate(HEAVY, props.sim.mode, contribOf(props.sim)),
     })
   return list
 })
@@ -38,7 +38,9 @@ const cards = computed(() =>
 )
 
 const decade = computed(() => portfolios.value.map((p) => ({ ...p, ...lostDecade(p.sim) })))
-const years = (loss) => Math.abs(loss) / YEARLY_AMOUNT
+// Потеря в годах взносов (если взносов нет — не показываем)
+const yearly = computed(() => props.sim.yearlyAmount ?? YEARLY_AMOUNT)
+const years = (loss) => (yearly.value > 0 ? Math.abs(loss) / yearly.value : null)
 </script>
 
 <template>
@@ -69,7 +71,7 @@ const years = (loss) => Math.abs(loss) / YEARLY_AMOUNT
           </span>
           <span class="val num" role="cell" :class="r.change < 0 ? 'neg' : 'pos'">{{ pct(r.change, true) }}</span>
           <span class="zl num small muted" role="cell">
-            {{ signedPln(r.loss) }}<template v-if="r.loss < 0"> · {{ years(r.loss).toFixed(1).replace('.', ',') }} г. взносов</template>
+            {{ signedPln(r.loss) }}<template v-if="r.loss < 0 && years(r.loss) !== null"> · {{ years(r.loss).toFixed(1).replace('.', ',') }} г. взносов</template>
           </span>
         </div>
       </div>
@@ -79,7 +81,7 @@ const years = (loss) => Math.abs(loss) / YEARLY_AMOUNT
       <h3>Потерянное десятилетие</h3>
       <p class="small">
         Следующие {{ LOST_DECADE.years }} лет акции и золото в злотых стоят на месте (S&P 500 в 2000–2012 и золото после
-        1980 года так и жили). Взносы по {{ pln(YEARLY_AMOUNT) }} в год (ещё {{ pln(YEARLY_AMOUNT * LOST_DECADE.years) }}) продолжаются по целевым долям, EDO приносит
+        1980 года так и жили). Взносы по {{ pln(yearly) }} в год (ещё {{ pln(yearly * LOST_DECADE.years) }}) продолжаются по целевым долям, EDO приносит
         инфляцию {{ pct(LOST_DECADE.inflation) }} + маржу {{ pct(LOST_DECADE.edoMargin) }}. Падения нет, есть тихая потеря
         покупательной силы.
       </p>

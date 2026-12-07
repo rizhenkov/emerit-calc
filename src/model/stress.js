@@ -82,13 +82,15 @@ export function lostDecade(sim, { years, inflation, edoMargin } = LOST_DECADE) {
   let edo = sim.values.edo[last]
   let market = sim.total[last] - edo
   const start = sim.total[last]
+  // Взносы продолжаются в том же размере, что и раньше
+  const yearly = sim.yearlyAmount ?? YEARLY_AMOUNT
   for (let y = 0; y < years; y++) {
-    edo += YEARLY_AMOUNT * sim.weights.edo
-    market += YEARLY_AMOUNT * (1 - sim.weights.edo)
+    edo += yearly * sim.weights.edo
+    market += yearly * (1 - sim.weights.edo)
     edo *= 1 + edoRate
   }
   const final = edo + market
-  const added = YEARLY_AMOUNT * years
+  const added = yearly * years
   const deflator = (1 + inflation) ** years
   return {
     start,

@@ -389,27 +389,13 @@ const option = computed(() => {
         <span class="small muted">Возраст, когда начинаете снимать</span>
         <span class="in"><input type="number" min="35" max="80" :value="f.age" @change="setNum('age', $event.target.value, 35, 80)" /> лет</span>
       </label>
-      <label class="fld">
-        <span class="small muted">Начальная сумма</span>
-        <span class="in"><input type="number" min="0" step="1000" :value="f.start" @change="setNum('start', $event.target.value, 0, 1e8)" /> zł</span>
-      </label>
-      <label class="fld">
-        <span class="small muted">Взнос каждый год, в январе</span>
-        <span class="in"><input type="number" min="0" step="1000" :value="f.yearly" @change="setNum('yearly', $event.target.value, 0, 1e7)" /> zł</span>
-        <span class="small muted">≈ {{ pln(f.yearly / 12) }} в месяц</span>
-      </label>
-      <label class="fld">
-        <span class="small muted">Сколько лет копили</span>
-        <span class="in">
-          <input type="range" min="1" :max="MAX_SAVED" :value="savedYears" @change="setSavedYears($event.target.value)" />
-          <b class="num">{{ savedYears }}</b>
+      <div class="fld wide">
+        <span class="small muted">Взносы — задаются на шаге <a href="#portfolio">«Портфель»</a></span>
+        <span>
+          <b>{{ pln(f.start) }}</b> в январе {{ startYear }}, затем по <b>{{ pln(f.yearly) }}</b> каждый январь —
+          {{ savedYears }} {{ yearsWord(savedYears) }} накоплений
         </span>
-        <span class="small muted">
-          с января {{ startYear }};
-          <template v-if="savedYears > 15">2002–2011 по прокси-рядам и модели EDO — пересчитывается вся страница</template>
-          <template v-else>больше 15 лет — подключаются данные 2002–2011 (до {{ MAX_SAVED }} лет) для всей страницы</template>
-        </span>
-      </label>
+      </div>
       <label class="fld">
         <span class="small muted">Снимать в месяц, в сегодняшних злотых</span>
         <span class="in"><input type="number" min="0" step="100" :value="f.monthly" @change="setNum('monthly', $event.target.value, 0, 1e6)" /> zł</span>
