@@ -20,6 +20,8 @@ import {
 } from './model/portfolio.js'
 import { pln, kpln, signedPln, pct, monthLabel, yearsWord, contribWord } from './format.js'
 import { PRESETS } from './data/presets.js'
+import { weights, mode, savedYears } from './state/plan.js'
+import { shareLink, openedFromLink } from './state/shareUrl.js'
 import ValueChart from './components/ValueChart.vue'
 import WeightsSection from './components/WeightsSection.vue'
 import ScenarioSection from './components/ScenarioSection.vue'
@@ -36,54 +38,11 @@ import WeightSliders from './components/WeightSliders.vue'
 import StressTest from './components/StressTest.vue'
 import RetirementSection from './components/RetirementSection.vue'
 
-// Целевые доли — ползунки в шапке. Запоминаются в браузере (только удобство, без него всё работает).
-const WEIGHTS_KEY = 'portfel.weights'
-function loadWeights() {
-  try {
-    const w = JSON.parse(localStorage.getItem(WEIGHTS_KEY))
-    const keys = Object.keys(DEFAULT_WEIGHTS)
-    // Новых активов в старом сохранении может не быть — считаем их нулём
-    const full = w && Object.fromEntries(keys.map((k) => [k, w[k] ?? 0]))
-    if (full && keys.every((k) => Number.isFinite(full[k]) && full[k] >= 0) && Math.abs(keys.reduce((s, k) => s + full[k], 0) - 1) < 1e-6)
-      return full
-  } catch {}
-  return { ...DEFAULT_WEIGHTS }
-}
-const weights = ref(loadWeights())
-watch(weights, (v) => {
-  try {
-    localStorage.setItem(WEIGHTS_KEY, JSON.stringify(v))
-  } catch {}
-})
-
-// Горизонт истории: по умолчанию 15 лет (2012–2026); при > 15 лет (из ползунка пенсии или переключателя)
-// вся страница пересчитывается на длинную историю 2002–2026 с прокси-рядами и экстраполяцией EDO.
-function loadSavedYears() {
-  try {
-    const r = JSON.parse(localStorage.getItem('portfel.retire'))
-    const sy = Math.round(Number(r?.savedYears))
-    if (Number.isFinite(sy) && sy >= 1 && sy <= MAX_YEARS) return sy
-  } catch {}
-  return DEFAULT_YEARS
-}
-const savedYears = ref(loadSavedYears())
+// Выборы на шагах (доли, режим, годы, пенсия, счета) — в state/plan.js; там же они запоминаются и попадают в адрес
 const pageYears = computed(() => Math.max(DEFAULT_YEARS, savedYears.value))
 
 // Все три режима считаются сразу — переключатель режима только выбирает, какой показывать.
 const sims = computed(() => Object.fromEntries(MODES.map((m) => [m.key, simulate(weights.value, m.key, { startYears: pageYears.value })])))
-
-// Выбранный режим запоминается в браузере
-const STORAGE_KEY = 'portfel.mode'
-let saved = null
-try {
-  saved = localStorage.getItem(STORAGE_KEY)
-} catch {}
-const mode = ref(MODES.some((m) => m.key === saved) ? saved : 'none')
-watch(mode, (v) => {
-  try {
-    localStorage.setItem(STORAGE_KEY, v)
-  } catch {}
-})
 
 const sim = computed(() => sims.value[mode.value])
 const modeInfo = computed(() => MODES.find((m) => m.key === mode.value))
@@ -257,6 +216,21 @@ const summary = computed(() => {
     summary: { value: '', sub: '' },
   }
 })
+// ---------- Поделиться планом ----------
+const copied = ref(false)
+async function copyLink() {
+  const url = shareLink('summary')
+  try {
+    await navigator.clipboard.writeText(url)
+  } catch {
+    window.prompt('Скопируйте ссылку на план:', url)
+    return
+  }
+  copied.value = true
+  setTimeout(() => (copied.value = false), 2000)
+}
+const fromLink = ref(openedFromLink.value)
+
 const doneCount = computed(() => STEPS.filter((s) => s.key !== 'summary' && visited.value.has(s.key)).length)
 </script>
 
@@ -290,9 +264,20 @@ const doneCount = computed(() => STEPS.filter((s) => s.key !== 'summary' && visi
             </a>
           </li>
         </ol>
+        <div class="share-box">
+          <button type="button" class="btn share" @click="copyLink">{{ copied ? 'Ссылка скопирована ✓' : 'Поделиться планом' }}</button>
+          <p class="small muted">Ссылка со всеми выборами: доли, режим, счета, пенсия</p>
+        </div>
       </nav>
 
       <div ref="stageEl" class="stage">
+        <p v-if="fromLink" class="card small from-link" role="status">
+          <span>
+            <b>Открыт план по ссылке.</b> Все шаги посчитаны по нему, а сохранённые в этом браузере настройки заменены.
+            Меняйте что угодно — ссылка отправителя от этого не изменится.
+          </span>
+          <button type="button" class="link-btn" @click="fromLink = false">Скрыть</button>
+        </p>
         <header class="step-head">
           <p class="small muted">Шаг {{ stepIdx + 1 }} из {{ STEPS.length }} · {{ STEPS[stepIdx].title }}</p>
           <h2>{{ STEPS[stepIdx].question }}</h2>
@@ -492,6 +477,10 @@ const doneCount = computed(() => STEPS.filter((s) => s.key !== 'summary' && visi
 
         <!-- 7. Итог -->
         <div v-show="step === 'summary'" class="step-body">
+          <div class="share-row">
+            <button type="button" class="btn primary" @click="copyLink">{{ copied ? 'Ссылка скопирована ✓' : 'Поделиться планом' }}</button>
+            <span class="small muted">Ссылка откроет этот план со всеми выборами — её можно отправить или сохранить в закладки.</span>
+          </div>
           <div class="plan">
             <div v-for="(s, i) in STEPS.slice(0, -1)" :key="s.key" class="card plan-item" :class="{ muted: s.optional }">
               <span class="small muted">{{ i + 1 }}. {{ s.title }}</span>
@@ -743,6 +732,38 @@ const doneCount = computed(() => STEPS.filter((s) => s.key !== 'summary' && visi
   text-decoration: underline;
 }
 
+/* ---------- поделиться ---------- */
+.share-box {
+  margin-top: 14px;
+  padding: 0 10px;
+}
+.share-box .btn {
+  width: 100%;
+}
+.share-box p {
+  margin: 6px 0 0;
+  font-size: 12px;
+}
+.share-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-bottom: 16px;
+}
+.from-link {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin: 0 0 16px;
+  border-left: 3px solid var(--series-1);
+}
+.from-link .link-btn {
+  margin-top: 0;
+  flex: none;
+}
+
 /* ---------- итог ---------- */
 .plan {
   display: grid;
@@ -870,7 +891,8 @@ const doneCount = computed(() => STEPS.filter((s) => s.key !== 'summary' && visi
     background: var(--page);
     border-bottom: 1px solid var(--border);
   }
-  .steps-head {
+  .steps-head,
+  .share-box {
     display: none;
   }
   .steps ol {

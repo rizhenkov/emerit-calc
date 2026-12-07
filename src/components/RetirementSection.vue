@@ -9,6 +9,7 @@ import { PRESETS } from '../data/presets.js'
 import { SKALA, LIMITS_2027, STRUCTURES, TARIFF, skalaTax } from '../data/accounts.js'
 import { simulateStructure } from '../model/accounts.js'
 import { accountChoice, taxOpts, taxOf } from '../state/accountChoice.js'
+import { retire } from '../state/plan.js'
 import { CURRENT_RATE_GAP } from '../model/instruments.js'
 import { pln, kpln, pct, monthLabel, yearsWord } from '../format.js'
 
@@ -22,22 +23,8 @@ const MAX_SAVED = MAX_YEARS
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round(Number(v) || 0)))
 const setSavedYears = (v) => (savedYears.value = clamp(v, 1, MAX_SAVED))
 
-// Параметры запоминаются в браузере (только удобство)
-const KEY = 'portfel.retire'
-const DEFAULTS = { age: 60, start: START_AMOUNT, yearly: YEARLY_AMOUNT, monthly: 4000, targetAge: 90, wrapper: 'ike', haircut: 0.03, zus: 0, zusAge: 65 }
-let saved = {}
-try {
-  saved = JSON.parse(localStorage.getItem(KEY)) || {}
-} catch {}
-const f = reactive({ ...DEFAULTS, ...saved })
-watch(
-  [f, savedYears],
-  ([v, sy]) => {
-    try {
-      localStorage.setItem(KEY, JSON.stringify({ ...v, savedYears: sy }))
-    } catch {}
-  },
-)
+// Параметры пенсии — общее состояние плана (запоминается в браузере и попадает в ссылку)
+const f = retire
 const setNum = (key, v, lo, hi) => (f[key] = clamp(v, lo, hi))
 
 const startYear = computed(() => startYearOf(savedYears.value))
