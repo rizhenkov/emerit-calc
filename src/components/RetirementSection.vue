@@ -55,7 +55,7 @@ const ikzeOptions = computed(() => {
 function setPlanMode(acc, mode) {
   if (acc === 'ike') {
     f.ikeMode = mode
-    f.ikeAge = mode === 'close' && f.age < RULES.ikeAge ? RULES.ikeAge : 0
+    f.ikeAge = mode === 'close' && f.age < RULES.ikeAge && canWait.value.ike ? RULES.ikeAge : 0
   } else {
     f.ikzeMode = mode
     f.ikzeAge = mode === 'close' ? 0 : RULES.ikzeAge
@@ -64,12 +64,13 @@ function setPlanMode(acc, mode) {
 // Значение для select: IKZE частями — не раньше 65 и не раньше выхода
 const ikeHint = computed(() => {
   const a = ikeAt()
+  const none = canWait.value.ike ? '' : 'других счетов нет — отложить выплаты не на что; '
   if (f.ikeMode === 'close')
     return a < RULES.ikeAge
       ? `zwrot в ${a}: 19% с прибыли; на этом инвестиции заканчиваются: дальше деньги на руках, без доходности, и их съедает инфляция`
       : `в ${a} без налога; на этом инвестиции заканчиваются: дальше деньги на руках, без доходности, и их съедает инфляция`
-  if (a < RULES.ikeAge) return `до ${RULES.ikeAge} каждая выплата — częściowy zwrot, 19% с прибыли; с ${RULES.ikeAge} без налога`
-  return `${a > f.age ? `до ${a} живёте на других счетах; ` : ''}выплаты без налога`
+  if (a < RULES.ikeAge) return `${none}до ${RULES.ikeAge} каждая выплата — częściowy zwrot, 19% с прибыли; с ${RULES.ikeAge} без налога`
+  return `${none}${a > f.age ? `до ${a} живёте на других счетах; ` : ''}выплаты без налога`
 })
 const ikzeHint = computed(() => {
   const a = ikzeAt()
@@ -124,8 +125,26 @@ const wraps = computed(() => {
     const types = new Set(params.value.pots.map((x) => x.type))
     return { ike: types.has('ike'), ikze: types.has('ikze'), taxable: types.has('taxable'), oki: types.has('oki'), gpw: params.value.pots.some((x) => x.venue === 'gpw') }
   }
-  return { ike: f.wrapper !== 'taxable', ikze: f.wrapper === 'ikze', taxable: f.wrapper === 'taxable', oki: false, gpw: false }
+  const sp = split.value
+  return { ike: sp.ike > 0, ikze: sp.ikze > 0, taxable: sp.taxable > 0, oki: false, gpw: false }
 })
+// Есть ли на что жить, пока счёт не трогаем. Иначе откладывать выплаты бессмысленно — модель всё равно начнёт сразу.
+const canWait = computed(() => {
+  const w = wraps.value
+  return {
+    ike: w.taxable || w.oki || (w.ikze && f.age >= RULES.ikzeAge),
+    ikze: w.ike || w.taxable || w.oki,
+  }
+})
+// Если отложить нельзя — план «с возраста» сводится к «сразу»: сбрасываем, чтобы выбор, ссылка и таблица не врали
+watch(
+  canWait,
+  (c) => {
+    if (!c.ike && f.ikeAge !== 0) f.ikeAge = 0
+    if (!c.ikze && (f.ikzeMode === 'close' ? f.ikzeAge !== 0 : f.ikzeAge !== RULES.ikzeAge)) f.ikzeAge = f.ikzeMode === 'close' ? 0 : RULES.ikzeAge
+  },
+  { immediate: true },
+)
 // Точные счета: сколько где лежит к пенсии
 const potsNote = computed(() => {
   const pr = params.value
@@ -195,7 +214,7 @@ function strategies() {
   const w = wraps.value
   if (!w.ike && !w.ikze) return []
   const ike = w.ike
-    ? [{ ikeMode: 'parts', ikeAge: 0 }, ...(f.age < RULES.ikeAge ? [{ ikeMode: 'parts', ikeAge: RULES.ikeAge }] : [])]
+    ? [{ ikeMode: 'parts', ikeAge: 0 }, ...(f.age < RULES.ikeAge && canWait.value.ike ? [{ ikeMode: 'parts', ikeAge: RULES.ikeAge }] : [])]
     : [{ ikeMode: f.ikeMode, ikeAge: f.ikeAge }]
   const ikze = w.ikze
     ? [
@@ -427,7 +446,7 @@ const option = computed(() => {
         </span>
       </div>
       <div v-if="wraps.ike || wraps.ikze" class="fld wide">
-        <span class="small muted">Когда снимать со счетов — сравнение всех вариантов в таблице ниже</span>
+        <span class="small muted">Когда снимать со счетов<template v-if="strategyRows.length > 1"> — сравнение всех вариантов в таблице ниже</template></span>
         <div class="plan-rows">
           <div v-if="wraps.ike" class="plan-row">
             <b class="plan-acc">IKE</b>
@@ -435,9 +454,10 @@ const option = computed(() => {
               <button type="button" role="radio" :aria-checked="f.ikeMode === 'parts'" :class="{ active: f.ikeMode === 'parts' }" @click="setPlanMode('ike', 'parts')">Частями</button>
               <button type="button" role="radio" :aria-checked="f.ikeMode === 'close'" :class="{ active: f.ikeMode === 'close' }" @click="setPlanMode('ike', 'close')">Закрыть целиком</button>
             </div>
-            <select :value="ikeSelectValue" aria-label="IKE: возраст" @change="f.ikeAge = Number($event.target.value)">
+            <select v-if="canWait.ike" :value="ikeSelectValue" aria-label="IKE: возраст" @change="f.ikeAge = Number($event.target.value)">
               <option v-for="o in ikeOptions" :key="o.v" :value="o.v">{{ o.label }}</option>
             </select>
+            <span v-else class="plan-fixed">{{ f.ikeMode === 'close' ? `в год выхода (${f.age})` : `сразу, с ${f.age}` }}</span>
             <span class="small muted plan-hint">{{ ikeHint }}</span>
           </div>
           <div v-if="wraps.ikze" class="plan-row">
@@ -446,9 +466,10 @@ const option = computed(() => {
               <button type="button" role="radio" :aria-checked="f.ikzeMode === 'parts'" :class="{ active: f.ikzeMode === 'parts' }" @click="setPlanMode('ikze', 'parts')">Частями</button>
               <button type="button" role="radio" :aria-checked="f.ikzeMode === 'close'" :class="{ active: f.ikzeMode === 'close' }" @click="setPlanMode('ikze', 'close')">Закрыть целиком</button>
             </div>
-            <select :value="ikzeSelectValue" aria-label="IKZE: возраст" @change="f.ikzeAge = Number($event.target.value)">
+            <select v-if="canWait.ikze" :value="ikzeSelectValue" aria-label="IKZE: возраст" @change="f.ikzeAge = Number($event.target.value)">
               <option v-for="o in ikzeOptions" :key="o.v" :value="o.v">{{ o.label }}</option>
             </select>
+            <span v-else class="plan-fixed">{{ f.ikzeMode === 'close' ? `в год выхода (${f.age})` : `с ${ikzeAt()}` }}</span>
             <span class="small muted plan-hint">{{ ikzeHint }}</span>
           </div>
         </div>
@@ -527,7 +548,7 @@ const option = computed(() => {
     </div>
   </div>
 
-  <div v-if="strategyRows.length" class="card" style="margin-top: 16px">
+  <div v-if="strategyRows.length > 1" class="card" style="margin-top: 16px">
     <div class="chart-title">
       <h3>Как снимать со счетов: все варианты</h3>
       <span class="small muted">{{ busy ? 'считаю…' : `доли ${weightsLabel(weights)}, траты ${pln(f.monthly)} в месяц` }}</span>
@@ -680,6 +701,10 @@ const option = computed(() => {
   grid-template-columns: 48px auto auto minmax(0, 1fr);
   align-items: center;
   gap: 6px 10px;
+}
+.plan-fixed {
+  font-size: 14px;
+  white-space: nowrap;
 }
 .plan-hint {
   min-width: 0;
