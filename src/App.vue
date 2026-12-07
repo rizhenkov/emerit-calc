@@ -560,7 +560,6 @@ const doneCount = computed(() => STEPS.filter((s) => s.key !== 'summary' && visi
                   продаются за день, EDO можно выкупить досрочно с небольшой комиссией (без потери номинала).
                 </li>
                 <li>Котировки: Yahoo Finance (закрытия месяцев), загружено 2 декабря 2026. Данные зашиты в проект.</li>
-                <li>Прошлые результаты не гарантируют будущих. Это памятка, а не инвестиционная рекомендация.</li>
               </ul>
             </div>
           </section>
@@ -576,6 +575,10 @@ const doneCount = computed(() => STEPS.filter((s) => s.key !== 'summary' && visi
         </nav>
       </div>
     </div>
+
+    <footer class="disclaimer small muted">
+      Прошлые результаты не гарантируют будущих. Это памятка, а не инвестиционная рекомендация.
+    </footer>
   </main>
 </template>
 
@@ -844,6 +847,13 @@ const doneCount = computed(() => STEPS.filter((s) => s.key !== 'summary' && visi
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+/* ---------- футер ---------- */
+.disclaimer {
+  margin-top: 40px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
 }
 
 /* ---------- узкий экран: шаги — горизонтальная полоса сверху ---------- */
