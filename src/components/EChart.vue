@@ -18,10 +18,15 @@ const el = ref(null)
 let chart
 let ro
 
-onMounted(() => {
+// График на скрытом шаге (v-show) имеет нулевой размер — создаём его, когда контейнер станет видимым
+function ensureChart() {
+  if (chart || !el.value?.clientWidth) return
   chart = echarts.init(el.value, null, { renderer: 'svg' })
   chart.setOption(props.option)
-  ro = new ResizeObserver(() => chart?.resize())
+}
+onMounted(() => {
+  ensureChart()
+  ro = new ResizeObserver(() => (chart ? chart.resize() : ensureChart()))
   ro.observe(el.value)
 })
 watch(
