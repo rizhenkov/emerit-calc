@@ -40,8 +40,15 @@ const epTitle = (id) => EPISODES.find((e) => e.id === id)?.title
               <a :href="'#risk-' + r.id">{{ r.title }}</a>
             </td>
             <td v-for="a in ASSETS" :key="a.key">
-              <span :class="['badge', r[a.key]]" :title="PROTECT_LABEL[r[a.key]]">{{ icon[r[a.key]] }}</span>
-              <span class="sr">{{ PROTECT_LABEL[r[a.key]] }}</span>
+              <!-- Есть пояснение — значок ведёт к строке актива в карточке риска -->
+              <a v-if="r.why?.[a.key]" :href="`#risk-${r.id}-${a.key}`" class="cell-link" :title="`${PROTECT_LABEL[r[a.key]]}: ${r.why[a.key]}`">
+                <span :class="['badge', r[a.key]]">{{ icon[r[a.key]] }}</span>
+                <span class="sr">{{ a.name }}: {{ PROTECT_LABEL[r[a.key]] }}. Почему — в карточке риска</span>
+              </a>
+              <template v-else>
+                <span :class="['badge', r[a.key]]" :title="PROTECT_LABEL[r[a.key]]">{{ icon[r[a.key]] }}</span>
+                <span class="sr">{{ PROTECT_LABEL[r[a.key]] }}</span>
+              </template>
             </td>
           </tr>
         </tbody>
@@ -57,7 +64,13 @@ const epTitle = (id) => EPISODES.find((e) => e.id === id)?.title
         <b>Сейчас в американских акциях {{ pct(usShare) }} портфеля</b> (по цели — {{ pct(targetUsShare) }}). Падение
         доллара на 15% к злотому само по себе — это около {{ pct(-usShare * 0.15) }} портфеля.
       </p>
-      <div class="chips">
+      <ul v-if="r.why" class="why">
+        <li v-for="a in ASSETS" :id="`risk-${r.id}-${a.key}`" :key="a.key">
+          <span :class="['badge', r[a.key]]" :title="PROTECT_LABEL[r[a.key]]">{{ icon[r[a.key]] }}</span>
+          <span class="small"><b>{{ a.name }}</b> — {{ r.why[a.key] }}</span>
+        </li>
+      </ul>
+      <div v-else class="chips">
         <span v-for="a in ASSETS" :key="a.key" class="chip small">
           <span :class="['badge', r[a.key]]">{{ icon[r[a.key]] }}</span>{{ a.name }}
         </span>
@@ -121,6 +134,39 @@ const epTitle = (id) => EPISODES.find((e) => e.id === id)?.title
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
   gap: 16px;
   margin-top: 16px;
+}
+.cell-link {
+  display: inline-block;
+  border-radius: 7px;
+}
+.matrix a.cell-link {
+  border-bottom: 0;
+}
+.cell-link:hover .badge,
+.cell-link:focus-visible .badge {
+  outline: 2px solid var(--series-1);
+  outline-offset: 1px;
+}
+.why {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.why li {
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  gap: 8px;
+  align-items: start;
+  padding: 4px 6px;
+  margin: 0 -6px;
+  border-radius: 8px;
+  scroll-margin-top: 160px;
+}
+.why li:target {
+  background: color-mix(in oklab, var(--series-1) 16%, transparent);
 }
 .chips {
   display: flex;
