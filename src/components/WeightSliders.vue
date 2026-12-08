@@ -56,6 +56,10 @@ function applyPreset(p) {
       @click="applyPreset(p)"
     >
       <b>{{ p.name }}</b>
+      <!-- Доли полоской — те же цвета, что у ползунков ниже -->
+      <span class="mini-alloc" aria-hidden="true">
+        <i v-for="a in ASSETS.filter((x) => p.weights[x.key] > 0)" :key="a.key" :style="{ flex: p.weights[a.key], background: a.color }" />
+      </span>
       <span class="small muted">{{ weightsLabel(p.weights) }}</span>
       <span class="small num">{{ kpln(p.final) }} zł · <span :class="p.mdd < -0.001 ? 'neg' : ''">{{ p.mdd < -0.001 ? pct(p.mdd) : 'без просадок' }}</span></span>
     </button>
@@ -197,6 +201,18 @@ input[type='range']:focus-visible {
   background: var(--surface-2);
   color: var(--text);
   cursor: pointer;
+}
+.mini-alloc {
+  display: flex;
+  gap: 2px;
+  width: 100%;
+  height: 6px;
+  margin: 5px 0 3px;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.mini-alloc i {
+  min-width: 2px;
 }
 .preset:hover {
   border-color: var(--axis);
