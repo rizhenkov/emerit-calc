@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { ASSETS, simulate, maxDrawdown, weightsLabel } from '../model/portfolio.js'
 import { PRESETS } from '../data/presets.js'
 import { kpln, pct } from '../format.js'
+import { customWeights } from '../state/plan.js'
 
 // Доли в процентах (целые). Каждый ползунок двигается сам по себе: остальные не подстраиваются.
 // Пока сумма не равна 100%, страница показывает последний набор долей, где сумма была ровно 100%.
@@ -38,34 +39,72 @@ const presets = computed(() =>
   }),
 )
 function applyPreset(p) {
+  if (!p.weights) return
   draft.value = toPct(p.weights)
   weights.value = { ...p.weights }
 }
+
+// «Свой»: доли, не совпадающие ни с одним пресетом, запоминаются — к ним можно вернуться кликом
+const samePct = (a, b) => {
+  const pa = toPct(a)
+  const pb = toPct(b)
+  return KEYS.every((k) => pa[k] === pb[k])
+}
+watch(
+  weights,
+  (w) => {
+    if (!PRESETS.some((p) => samePct(p.weights, w))) customWeights.value = { ...w }
+  },
+  { immediate: true },
+)
+const custom = computed(() => {
+  const w = customWeights.value
+  const base = { key: 'custom', name: 'Свой', custom: true }
+  if (!w) return { ...base, weights: null, active: false, note: '' }
+  const s = simulate(w, props.mode, { startYears: props.years, start: props.start, yearly: props.yearly })
+  const pc = toPct(w)
+  return {
+    ...base,
+    weights: w,
+    final: s.total[s.total.length - 1],
+    mdd: maxDrawdown(s.twr).value,
+    active: sum.value === 100 && KEYS.every((k) => pc[k] === draft.value[k]),
+    note: 'Ваш набор долей. Он запоминается, пока вы пробуете готовые, — кликните сюда, чтобы вернуться к нему.',
+  }
+})
+const cards = computed(() => [...presets.value, custom.value])
 </script>
 
 <template>
   <div class="presets" role="group" aria-label="Готовые наборы долей">
     <button
-      v-for="p in presets"
+      v-for="p in cards"
       :key="p.key"
       type="button"
       class="preset"
-      :class="{ active: p.active }"
+      :class="{ active: p.active, custom: p.custom, empty: p.custom && !p.weights }"
       :aria-pressed="p.active"
+      :disabled="!p.weights"
       :title="p.note"
       @click="applyPreset(p)"
     >
       <b>{{ p.name }}</b>
+      <template v-if="!p.weights">
+        <span class="mini-alloc empty-bar" aria-hidden="true" />
+        <span class="small muted">подвиньте ползунки — набор запомнится здесь</span>
+      </template>
+      <template v-else>
       <!-- Доли полоской — те же цвета, что у ползунков ниже -->
       <span class="mini-alloc" aria-hidden="true">
         <i v-for="a in ASSETS.filter((x) => p.weights[x.key] > 0)" :key="a.key" :style="{ flex: p.weights[a.key], background: a.color }" />
       </span>
       <span class="small muted">{{ weightsLabel(p.weights) }}</span>
       <span class="small num">{{ kpln(p.final) }} zł · <span :class="p.mdd < -0.001 ? 'neg' : ''">{{ p.mdd < -0.001 ? pct(p.mdd) : 'без просадок' }}</span></span>
+      </template>
     </button>
   </div>
   <p class="small muted preset-note">
-    {{ presets.find((p) => p.active)?.note || 'Свои доли. Пресеты выше — готовые наборы; итог и просадка у них посчитаны в выбранном режиме ребалансировки.' }}
+    {{ cards.find((p) => p.active)?.note || 'Свои доли. Пресеты выше — готовые наборы; итог и просадка у них посчитаны в выбранном режиме ребалансировки.' }}
   </p>
   <div class="sliders">
     <div v-for="a in ASSETS" :key="a.key" class="row">
@@ -213,6 +252,19 @@ input[type='range']:focus-visible {
 }
 .mini-alloc i {
   min-width: 2px;
+}
+.preset.custom {
+  border-style: dashed;
+}
+.preset.custom.active {
+  border-style: solid;
+}
+.preset:disabled {
+  cursor: default;
+  opacity: 0.75;
+}
+.empty-bar {
+  background: repeating-linear-gradient(90deg, var(--border) 0 6px, transparent 6px 10px);
 }
 .preset:hover {
   border-color: var(--axis);

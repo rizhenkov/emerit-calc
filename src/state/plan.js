@@ -32,6 +32,11 @@ export function validWeights(w) {
 export const weights = ref(validWeights(read(WEIGHTS_KEY)) || { ...DEFAULT_WEIGHTS })
 watch(weights, (v) => write(WEIGHTS_KEY, v))
 
+// «Свой» набор долей: последний, который не совпадал ни с одним пресетом. Не стирается, пока пробуешь пресеты.
+const CUSTOM_KEY = 'portfel.customWeights'
+export const customWeights = ref(validWeights(read(CUSTOM_KEY)))
+watch(customWeights, (v) => (v ? write(CUSTOM_KEY, v) : null))
+
 // Режим ребалансировки
 const MODE_KEY = 'portfel.mode'
 let savedMode = null
