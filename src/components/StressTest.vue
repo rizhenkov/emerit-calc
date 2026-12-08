@@ -22,7 +22,7 @@ const portfolios = computed(() => {
   if (!same(props.sim.weights, HEAVY))
     list.push({
       key: 'heavy',
-      label: 'США + золото ' + weightsLabel(HEAVY),
+      label: 'S&P 500 + золото ' + weightsLabel(HEAVY),
       sim: simulate(HEAVY, props.sim.mode, contribOf(props.sim)),
     })
   return list
@@ -80,7 +80,7 @@ const years = (loss) => (yearly.value > 0 ? Math.abs(loss) / yearly.value : null
     <article class="card st wide">
       <h3>Потерянное десятилетие</h3>
       <p class="small">
-        Следующие {{ LOST_DECADE.years }} лет акции и золото в злотых стоят на месте (американские акции в 2000–2012 и золото после
+        Следующие {{ LOST_DECADE.years }} лет акции и золото в злотых стоят на месте (S&P 500 в 2000–2012 и золото после
         1980 года так и жили). Взносы по {{ pln(yearly) }} в год (ещё {{ pln(yearly * LOST_DECADE.years) }}) продолжаются по целевым долям, EDO приносит
         инфляцию {{ pct(LOST_DECADE.inflation) }} + маржу {{ pct(LOST_DECADE.edoMargin) }}. Падения нет, есть тихая потеря
         покупательной силы.

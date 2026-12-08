@@ -9,7 +9,7 @@ const props = defineProps({ sim: Object })
 const t = useTheme()
 
 const lines = [
-  { key: 'sp500', name: 'Акции США (PLN)', token: 'series-3' },
+  { key: 'sp500', name: 'S&P 500 (PLN)', token: 'series-3' },
   { key: 'gold', name: 'Золото (PLN)', token: 'series-4' },
   { key: 'portfolio', name: 'Портфель', token: 'series-ink' },
 ]
@@ -57,7 +57,7 @@ const option = computed(() => {
         <span v-for="l in lines" :key="l.key"><i class="line-key" :style="{ borderColor: `var(--${l.token})` }" />{{ l.name }}</span>
       </div>
     </div>
-    <EChart :option="option" :height="280" label="Просадки портфеля, акций США и золота от предыдущего максимума" />
+    <EChart :option="option" :height="280" label="Просадки портфеля, S&P 500 и золота от предыдущего максимума" />
     <p class="small muted" style="margin-top: 8px">
       Насколько каждая часть была ниже своего предыдущего максимума (доходность без учёта взносов). 0% — на
       максимуме. EDO не показаны: у них просадок не бывает.

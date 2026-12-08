@@ -26,8 +26,8 @@ const option = computed(() => {
     xAxis: timeAxis(t, months.value),
     yAxis: valueAxis(t, (v) => v),
     series: [
-      { name: 'Акции США в USD', data: spUsd.value, lineStyle: { color: t['neutral-line'], width: 1.75, type: 'dashed' }, itemStyle: { color: t['neutral-line'] } },
-      { name: 'Акции США в PLN', data: spPln.value, lineStyle: { color: t['series-3'], width: 2.25 }, itemStyle: { color: t['series-3'] } },
+      { name: 'S&P 500 в USD', data: spUsd.value, lineStyle: { color: t['neutral-line'], width: 1.75, type: 'dashed' }, itemStyle: { color: t['neutral-line'] } },
+      { name: 'S&P 500 в PLN', data: spPln.value, lineStyle: { color: t['series-3'], width: 2.25 }, itemStyle: { color: t['series-3'] } },
     ].map((s) => ({ ...s, type: 'line', symbol: 'none' })),
   }
 })
@@ -52,13 +52,13 @@ const fxOption = computed(() => {
   <div class="grid-2">
     <div class="card">
       <div class="chart-title">
-        <h3 title="Индекс S&P 500">Акции США: в долларах и в злотых</h3>
+        <h3>S&P 500: в долларах и в злотых</h3>
         <div class="legend">
           <span><i class="line-key dashed" style="border-color: var(--neutral-line)" />в USD</span>
           <span><i class="line-key" style="border-color: var(--series-3)" />в PLN</span>
         </div>
       </div>
-      <EChart :option="option" :height="280" :label="`Акции США (индекс S&P 500) в долларах и в злотых, ${monthLabel(months[0])} = 100`" />
+      <EChart :option="option" :height="280" :label="`Индекс S&P 500 в долларах и в злотых, ${monthLabel(months[0])} = 100`" />
       <p class="small muted" style="margin-top: 8px">Декабрь {{ months[0].slice(0, 4) }} = 100. Разница между линиями — чистый эффект курса.</p>
     </div>
     <div class="card">
@@ -68,7 +68,7 @@ const fxOption = computed(() => {
       </div>
       <EChart :option="fxOption" :height="280" label="Курс доллара к злотому" />
       <p class="small muted" style="margin-top: 8px">
-        Корреляция месячных изменений акций США в долларах и курса USD/PLN: <b class="num">{{ corrUsd.toFixed(2).replace('.', ',') }}</b>.
+        Корреляция месячных изменений S&P 500 в долларах и курса USD/PLN: <b class="num">{{ corrUsd.toFixed(2).replace('.', ',') }}</b>.
         Отрицательная — значит, когда американский рынок падает, доллар чаще дорожает к злотому и гасит часть
         падения. Но это тенденция, а не закон (см. «Пошлины 2025»).
       </p>
