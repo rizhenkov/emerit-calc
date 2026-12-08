@@ -30,3 +30,7 @@ bun run test:update     # переписать эталоны (после нам
 
 Эталоны — обычные JSON в `tests/golden/`. Нет файла — тест падает. После `bun run test:update` просмотрите `git diff tests/golden`
 перед коммитом: каждая изменившаяся цифра должна быть объяснима.
+
+## Автор
+
+[rizhenkov](https://github.com/rizhenkov)
