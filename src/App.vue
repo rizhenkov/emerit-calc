@@ -22,6 +22,7 @@ import { pln, kpln, signedPln, pct, monthLabel, yearsWord, contribWord } from '.
 import { PRESETS } from './data/presets.js'
 import { MARKET } from './data/market.js'
 const MARKET_FIRST = MARKET.months[0]
+import { ASSET_INFO } from './data/content.js'
 import { weights, mode, savedYears, retire } from './state/plan.js'
 import { shareLink, openedFromLink } from './state/shareUrl.js'
 import ValueChart from './components/ValueChart.vue'
@@ -45,6 +46,11 @@ const pageYears = computed(() => Math.max(DEFAULT_YEARS, savedYears.value))
 
 // Все три режима считаются сразу — переключатель режима только выбирает, какой показывать.
 // Взносы — общие для всей страницы (поля на шаге «Портфель»; пенсия считает по ним же)
+// Плашка «что это за часть портфеля» по клику на полосу долей
+const picked = ref(null)
+const pick = (key) => (picked.value = picked.value === key ? null : key)
+const pickedAsset = computed(() => ASSETS.find((a) => a.key === picked.value) || null)
+
 const contrib = computed(() => ({ start: retire.start, yearly: retire.yearly }))
 const sims = computed(() =>
   Object.fromEntries(MODES.map((m) => [m.key, simulate(weights.value, m.key, { startYears: pageYears.value, ...contrib.value })])),
@@ -314,13 +320,6 @@ const doneCount = computed(() => STEPS.filter((s) => s.key !== 'summary' && visi
             каждый январь ещё {{ pln(contrib.yearly) }}, все проценты и дивиденды реинвестируются. Выберите готовый набор
             или настройте доли — ниже сразу видно, что было бы с таким портфелем за последние {{ pageYears }} {{ yearsWord(pageYears) }}.
           </p>
-          <p class="small edo-note">
-            <b>EDO</b> — 10-летние облигации Skarbu Państwa: 1-й год фиксированная ставка, дальше инфляция + маржа. На
-            бирже не торгуются, поэтому их цена не колеблется вместе с рынком — это защитная часть портфеля. Номинал
-            гарантирует государство. Значит, риск EDO — это риск самой Польши: на случай её проблем в портфеле есть
-            зарубежные ETF и золото (<a href="#risk-plnCrisis" @click.prevent="go('risk-plnCrisis')">кризис злотого →</a>).
-            <a href="#edo" @click.prevent="go('edo')">Подробнее об EDO →</a>
-          </p>
           <div class="card contrib">
             <h3>Сколько вкладываете</h3>
             <div class="contrib-grid">
@@ -351,15 +350,50 @@ const doneCount = computed(() => STEPS.filter((s) => s.key !== 'summary' && visi
           </div>
 
           <div class="card" style="margin-top: 12px">
+            <!-- Части полосы и легенды кликабельны: плашка «что это и зачем» -->
             <div class="alloc">
               <template v-for="a in ASSETS" :key="a.key">
-                <div v-if="weights[a.key] > 0" class="alloc-seg" :style="{ flex: weights[a.key], background: a.color }">
+                <button
+                  v-if="weights[a.key] > 0"
+                  type="button"
+                  class="alloc-seg"
+                  :class="{ picked: picked === a.key }"
+                  :style="{ flex: weights[a.key], background: a.color }"
+                  :aria-pressed="picked === a.key"
+                  :aria-label="`${a.label}: ${Math.round(weights[a.key] * 100)}%, что это`"
+                  @click="pick(a.key)"
+                >
                   <span v-if="weights[a.key] >= 0.06">{{ Math.round(weights[a.key] * 100) }}%</span>
-                </div>
+                </button>
               </template>
             </div>
             <div class="legend" style="margin-top: 8px">
-              <template v-for="a in ASSETS" :key="a.key"><span v-if="weights[a.key] > 0" class="tip" :title="a.tech"><i class="swatch" :style="{ background: a.color }" />{{ a.label }}</span></template>
+              <template v-for="a in ASSETS" :key="a.key">
+                <button v-if="weights[a.key] > 0" type="button" class="legend-btn" :class="{ picked: picked === a.key }" :aria-pressed="picked === a.key" @click="pick(a.key)">
+                  <i class="swatch" :style="{ background: a.color }" />{{ a.label }}
+                </button>
+              </template>
+            </div>
+            <div class="asset-info" :style="{ '--c': pickedAsset?.color || 'var(--series-1)' }" aria-live="polite">
+              <p v-if="!pickedAsset" class="small">
+                <b>EDO</b> — {{ ASSET_INFO.edo.hint }}.
+                <button type="button" class="link-btn inline" @click="pick('edo')">Что это?</button>
+                <span class="muted">Нажмите на любую часть полосы — расскажем, что это и зачем она в портфеле.</span>
+              </p>
+              <template v-else>
+                <div class="ai-head">
+                  <i class="swatch" :style="{ background: pickedAsset.color }" /><b>{{ pickedAsset.label }}</b>
+                  <span class="small muted">{{ Math.round((weights[picked] || 0) * 100) }}% портфеля</span>
+                  <button type="button" class="ai-close" aria-label="Закрыть" @click="picked = null">×</button>
+                </div>
+                <p class="small"><b>Что это.</b> {{ ASSET_INFO[picked].what }}</p>
+                <p class="small"><b>Зачем в портфеле.</b> {{ ASSET_INFO[picked].role }}</p>
+                <p class="small"><b>Чем рискует.</b> {{ ASSET_INFO[picked].risk }}</p>
+                <p class="small ai-links">
+                  <a v-for="l in ASSET_INFO[picked].links" :key="l.id" :href="'#' + l.id" @click.prevent="go(l.id)">{{ l.label }} →</a>
+                  <span class="muted tip" :title="pickedAsset.tech">откуда цифры</span>
+                </p>
+              </template>
             </div>
             <WeightSliders v-model="weights" :mode="mode" :years="pageYears" :start="contrib.start" :yearly="contrib.yearly" />
           </div>
@@ -796,13 +830,6 @@ const doneCount = computed(() => STEPS.filter((s) => s.key !== 'summary' && visi
   text-decoration: underline;
 }
 
-.edo-note {
-  max-width: 760px;
-  margin: -6px 0 16px;
-  padding-left: 12px;
-  border-left: 3px solid var(--series-1);
-  color: var(--text-2);
-}
 
 /* ---------- поделиться ---------- */
 .share-box {
@@ -924,6 +951,68 @@ const doneCount = computed(() => STEPS.filter((s) => s.key !== 'summary' && visi
   align-items: center;
   padding: 0 10px;
   min-width: 0;
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+}
+.alloc-seg:hover,
+.alloc-seg.picked {
+  filter: brightness(1.15);
+  box-shadow: inset 0 -3px 0 rgba(255, 255, 255, 0.85);
+}
+.alloc-seg:focus-visible,
+.legend-btn:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+.legend-btn {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  text-decoration: underline dotted var(--axis);
+  text-underline-offset: 3px;
+}
+.legend-btn.picked {
+  color: var(--text);
+  font-weight: 600;
+}
+.asset-info {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border-left: 3px solid var(--c);
+  background: color-mix(in oklab, var(--c) 9%, transparent);
+}
+.asset-info p {
+  margin: 4px 0 0;
+}
+.asset-info p:first-child {
+  margin-top: 0;
+}
+.ai-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ai-close {
+  margin-left: auto;
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.ai-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.link-btn.inline {
+  margin: 0 4px 0 0;
 }
 .alloc-seg span {
   color: #fff;
