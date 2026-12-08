@@ -204,6 +204,8 @@ export const ACCOUNT_FACTS = [
 ]
 
 export const ACCOUNT_SOURCES = [
+  { label: 'obligacjeskarbowe.pl — IKE-Obligacje (ведёт PKO Bank Polski)', url: 'https://www.obligacjeskarbowe.pl/ike' },
+  { label: 'obligacjeskarbowe.pl — IKZE-Obligacje (ведёт BM PKO BP)', url: 'https://www.obligacjeskarbowe.pl/ikze' },
   { label: 'Analizy — PZU ETF MSCI World (Hedged PLN): 0,4% за управление, TER ~0,6%', url: 'https://www.analizy.pl/tylko-u-nas/39626/pzu-etf-msci-world-portfelowy-fiz-debiutuje-na-gpw' },
   { label: 'PZU — ETF PZU Gold на GPW', url: 'https://in.pzu.pl/aktualnosci/szczegoly/etf-pzu-gold-zadebiutowal-na-gpw' },
   { label: 'Analizy — Amundi Core S&P 500 Swap (ETFSP500)', url: 'https://www.analizy.pl/etf/LU0496786574/amundi-core-s-p-500-swap-ucits-etf-dis-eur' },

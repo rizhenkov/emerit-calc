@@ -147,6 +147,26 @@ const rateBtn = (r) => String(+(r * 100).toFixed(1)).replace('.', ',') + '%'
       варианта. Итог — если в ноябре 2026 всё продать и вывести (условия IKE/IKZE по возрасту считаем выполненными).
       Шкала начинается с {{ kpln(axisMin) }} zł.
     </p>
+    <details class="why-providers">
+      <summary>Почему в расчёте именно PKO и Alior?</summary>
+      <p>Это не реклама, а два разных способа собрать такой портфель в Польше.</p>
+      <p>
+        <b>PKO BP — единственный, кто даёт держать EDO в пенсионных обёртках.</b> На официальном сайте розничных
+        гособлигаций IKE-Obligacje и IKZE-Obligacje ведёт только PKO BP — у банка фактически монополия на розничные
+        гособлигации внутри IKE и IKZE. Поэтому PKO Super IKE — единственный вариант «всё в одном» (EDO + ETF с Варшавской
+        биржи), а PKO IKZE-Obligacje — единственный способ положить EDO в IKZE.
+      </p>
+      <p>
+        <b>Alior — пример выгодного брокера для зарубежных ETF.</b> На его месте в таблице могли бы стоять XTB, BOŚ или
+        mBank. Alior взят как ориентир на конец 2026 года: сейчас у него одно из лучших сочетаний условий для таких покупок —
+        0 zł за обслуживание, 0% комиссии на ETF по акции до конца 2027 года (дальше {{ (TARIFF.alior.commission * 100).toFixed(2).replace('.', ',') }}%,
+        но не меньше 5 EUR за сделку — расчёт это учитывает) и мультивалютные счета с доступом к иностранным биржам.
+      </p>
+      <p>
+        Смысл сравнения не в названиях банков, а в компромиссе: максимальная простота и EDO без налога на одном счёте (PKO)
+        против дешёвых мировых ETF с выносом облигаций на отдельный счёт (Alior или его аналоги).
+      </p>
+    </details>
     <div class="bars">
       <div class="bar-row ideal">
         <span class="lbl">Без налогов и комиссий (верх страницы)</span>
@@ -438,6 +458,21 @@ const rateBtn = (r) => String(+(r * 100).toFixed(1)).replace('.', ',') + '%'
 }
 .seg button:focus-visible {
   outline: 2px solid var(--series-1);
+}
+.why-providers {
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+  font-size: 14px;
+}
+.why-providers summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.why-providers p {
+  margin: 8px 0 0;
 }
 .bars {
   display: flex;
