@@ -49,6 +49,8 @@ watchEffect(() => {
     best: { key: best.value.key, name: best.value.name, net: best.value.r.net },
   })
 })
+// Карточка плюсов и минусов: выбранный вариант, а пока ничего не выбрано — лучший по сумме на руки
+const focus = computed(() => results.value.find((x) => x.key === accountChoice.structure) || best.value)
 const by = computed(() => Object.fromEntries(results.value.map((x) => [x.key, x])))
 const maxNet = computed(() => Math.max(props.ideal, ...results.value.map((x) => x.r.net)))
 const minNet = computed(() => Math.min(...results.value.map((x) => x.r.net)))
@@ -235,6 +237,35 @@ const rateBtn = (r) => String(+(r * 100).toFixed(1)).replace('.', ',') + '%'
     </p>
   </div>
 
+  <!-- Плюсы и минусы — того варианта, что отмечен в таблице (или лучшего по сумме, пока ничего не выбрано) -->
+  <article v-if="focus" class="card small focus-card" aria-live="polite">
+    <p class="small muted focus-label">
+      <template v-if="chosenStructure">Выбранный вариант</template>
+      <template v-else>Пока ничего не выбрано — показан лучший по сумме на руки. Отметьте свой вариант в таблице, и здесь будут его плюсы и минусы</template>
+    </p>
+    <div class="focus-head">
+      <h3>{{ focus.name }}</h3>
+      <b class="num">{{ pln(focus.r.net) }}</b>
+    </div>
+    <ul class="accts">
+      <li v-for="a in focus.accounts" :key="a">{{ a }}</li>
+    </ul>
+    <div class="pc">
+      <div>
+        <span class="pc-h pos">Плюсы</span>
+        <ul>
+          <li v-for="p in focus.pros" :key="p">{{ p }}</li>
+        </ul>
+      </div>
+      <div>
+        <span class="pc-h neg">Минусы</span>
+        <ul>
+          <li v-for="c in focus.cons" :key="c">{{ c }}</li>
+        </ul>
+      </div>
+    </div>
+  </article>
+
   <!-- Навигация по шагам до длинной справочной части: её можно не читать -->
   <slot name="nav" />
 
@@ -348,29 +379,6 @@ const rateBtn = (r) => String(+(r * 100).toFixed(1)).replace('.', ',') + '%'
     </p>
   </div>
 
-  <div class="structs">
-    <article v-for="x in results" :key="x.key" class="card small">
-      <h3>{{ x.name }}</h3>
-      <ul class="accts">
-        <li v-for="a in x.accounts" :key="a">{{ a }}</li>
-      </ul>
-      <div class="pc">
-        <div>
-          <span class="pc-h pos">Плюсы</span>
-          <ul>
-            <li v-for="p in x.pros" :key="p">{{ p }}</li>
-          </ul>
-        </div>
-        <div>
-          <span class="pc-h neg">Минусы</span>
-          <ul>
-            <li v-for="c in x.cons" :key="c">{{ c }}</li>
-          </ul>
-        </div>
-      </div>
-    </article>
-  </div>
-
   <div class="facts">
     <article v-for="f in ACCOUNT_FACTS" :key="f.title" class="card small">
       <h3>{{ f.title }}</h3>
@@ -477,6 +485,19 @@ const rateBtn = (r) => String(+(r * 100).toFixed(1)).replace('.', ',') + '%'
 .why-providers p {
   margin: 8px 0 0;
 }
+.focus-card {
+  margin-top: 16px;
+  border-left: 3px solid var(--series-1);
+}
+.focus-label {
+  margin: 0 0 4px;
+}
+.focus-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
 .bars {
   display: flex;
   flex-direction: column;
@@ -535,7 +556,6 @@ const rateBtn = (r) => String(+(r * 100).toFixed(1)).replace('.', ',') + '%'
   margin: 0 0 6px;
   font-size: 14px;
 }
-.structs,
 .facts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
