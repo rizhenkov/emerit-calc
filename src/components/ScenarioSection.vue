@@ -2,20 +2,14 @@
 import { computed } from 'vue'
 import EChart from './EChart.vue'
 import { useTheme, baseChart, timeAxis, valueAxis } from '../composables/theme.js'
-import { simulate, portfolioXirr, maxDrawdown, annualVolatility, weightsLabel, contribOf } from '../model/portfolio.js'
+import { ASSETS, simulate, portfolioXirr, maxDrawdown, annualVolatility, weightsLabel, contribOf } from '../model/portfolio.js'
 import { pln, kpln, pct, monthLabel } from '../format.js'
 
 const props = defineProps({ sim: Object })
 const t = useTheme()
 
-const SINGLE_DEFS = [
-  { key: 'edo', name: '100% EDO', token: 'series-1' },
-  { key: 'world', name: '100% MSCI World', token: 'series-2' },
-  { key: 'sp500', name: '100% S&P 500', token: 'series-3' },
-  { key: 'gold', name: '100% золото', token: 'series-4' },
-  { key: 'europe', name: '100% MSCI Europe', token: 'series-5' },
-  { key: 'poland', name: '100% Польша WIG20', token: 'series-6' },
-]
+// «Всё в один актив»: названия — из ASSETS, чтобы совпадали с остальной страницей
+const SINGLE_DEFS = ASSETS.map((a, i) => ({ key: a.key, name: '100% ' + a.name, token: `series-${i + 1}` }))
 
 // «Всё в один актив» от режима ребалансировки не зависит, но зависит от горизонта лет
 const singleSims = computed(() =>
@@ -116,7 +110,7 @@ const option = computed(() => {
       </table>
     </div>
     <p class="small muted" style="margin-top: 12px">
-      Смысл диверсификации: портфель заработал меньше, чем «всё в S&P 500», но его просадки и худший год в
+      Смысл диверсификации: портфель заработал меньше, чем «всё в акции США», но его просадки и худший год в
       разы мягче. Ставка не на максимальную доходность, а на то, чтобы спокойно пережить любой из сценариев ниже.
       Просадки и волатильность — по месячным закрытиям, без учёта взносов.
     </p>

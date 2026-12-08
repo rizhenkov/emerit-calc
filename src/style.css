@@ -226,3 +226,10 @@ th {
 .legend .line-key.dashed {
   border-top-style: dashed;
 }
+
+/* Текст с подсказкой: подробности (индексы, тикеры, источники) — при наведении */
+.tip {
+  text-decoration: underline dotted var(--axis);
+  text-underline-offset: 3px;
+  cursor: help;
+}

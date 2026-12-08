@@ -6,12 +6,14 @@ export const START_AMOUNT = 25000
 export const YEARLY_AMOUNT = 25000
 
 export const ASSETS = [
-  { key: 'edo', name: 'EDO', full: 'Obligacje EDO (10-летние, инфляция + маржа)', weight: 0.4, color: 'var(--series-1)' },
-  { key: 'world', name: 'MSCI World', full: 'iShares Core MSCI World (IWDA), EUR → PLN', weight: 0.25, color: 'var(--series-2)' },
-  { key: 'sp500', name: 'S&P 500', full: 'iShares Core S&P 500 (CSPX), USD → PLN', weight: 0.25, color: 'var(--series-3)' },
-  { key: 'gold', name: 'Золото', full: 'Золото в PLN (COMEX × USD/PLN)', weight: 0.1, color: 'var(--series-4)' },
-  { key: 'europe', name: 'MSCI Europe', full: 'iShares Core MSCI Europe (IMAE), EUR → PLN', weight: 0, color: 'var(--series-5)' },
-  { key: 'poland', name: 'Польша WIG20', full: 'Beta ETF WIG20TR (до 2019 — MSCI Poland), PLN', weight: 0, color: 'var(--series-6)' },
+  // name — короткое человеческое название (графики, ползунки, таблицы); label — в легенде;
+  // tech — индекс, фонд и как считается цена: только в подсказках и в «Откуда данные»
+  { key: 'edo', name: 'EDO', label: 'Гособлигации Польши (EDO)', tech: 'Obligacje skarbowe EDO: 10-летние, 1-й год фиксированная ставка, дальше инфляция + маржа', weight: 0.4, color: 'var(--series-1)' },
+  { key: 'world', name: 'Акции мира', label: 'Акции мира', tech: 'Индекс MSCI World — фонд iShares Core MSCI World (IWDA), цена в EUR × курс EUR/PLN', weight: 0.25, color: 'var(--series-2)' },
+  { key: 'sp500', name: 'Акции США', label: 'Акции США', tech: 'Индекс S&P 500 — фонд iShares Core S&P 500 (CSPX), цена в USD × курс USD/PLN', weight: 0.25, color: 'var(--series-3)' },
+  { key: 'gold', name: 'Золото', label: 'Золото', tech: 'Цена золота на бирже COMEX в USD × курс USD/PLN, без защиты от курса', weight: 0.1, color: 'var(--series-4)' },
+  { key: 'europe', name: 'Акции Европы', label: 'Акции Европы', tech: 'Индекс MSCI Europe — фонд iShares Core MSCI Europe (IMAE), цена в EUR × курс EUR/PLN', weight: 0, color: 'var(--series-5)' },
+  { key: 'poland', name: 'Акции Польши', label: 'Акции Польши', tech: 'Индекс WIG20 — фонд Beta ETF WIG20TR (до 2019 — индекс MSCI Poland), в PLN', weight: 0, color: 'var(--series-6)' },
 ]
 
 if (MARKET_EXTRA.months.length !== MARKET.months.length || MARKET_EXTRA.months.some((m, i) => m !== MARKET.months[i])) {

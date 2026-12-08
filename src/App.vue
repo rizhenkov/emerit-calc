@@ -20,6 +20,8 @@ import {
 } from './model/portfolio.js'
 import { pln, kpln, signedPln, pct, monthLabel, yearsWord, contribWord } from './format.js'
 import { PRESETS } from './data/presets.js'
+import { MARKET } from './data/market.js'
+const MARKET_FIRST = MARKET.months[0]
 import { weights, mode, savedYears, retire } from './state/plan.js'
 import { shareLink, openedFromLink } from './state/shareUrl.js'
 import ValueChart from './components/ValueChart.vue'
@@ -135,7 +137,7 @@ const STEPS = [
 const STEP_KEYS = STEPS.map((s) => s.key)
 // Якоря внутри шагов: карточки рисков и кризисных эпизодов
 const ANCHOR_PREFIX = { 'risk-': 'why', 'ep-': 'stress' }
-const ANCHOR_IDS = { edo: 'why' }
+const ANCHOR_IDS = { edo: 'why', data: 'why' }
 
 const STEP_KEY = 'portfel.step'
 const VISITED_KEY = 'portfel.visited'
@@ -224,7 +226,7 @@ const summary = computed(() => {
     },
     rebalance: { value: `«${modeInfo.value.label}»`, sub: `итог ${kpln(k.total)} zł · ${pct(k.xirr)} в год` },
     stress: { value: `просадка ${pct(k.mdd)}`, sub: `худший год ${pct(k.worstYear.r, true)} (${k.worstYear.year})` },
-    why: { value: 'Справка', sub: 'смешивание, риски, валюта, EDO' },
+    why: { value: 'Справка', sub: 'смешивание, риски, валюта, EDO, данные' },
     accounts: a?.chosen
       ? { value: a.chosen.name, sub: `на руки ${kpln(a.chosen.net)} zł` }
       : { value: 'Вариант не выбран', sub: a ? `лучший по сумме: ${a.best.name}` : '', todo: true },
@@ -260,7 +262,7 @@ const doneCount = computed(() => STEPS.filter((s) => s.key !== 'summary' && visi
   <main class="wrap">
     <header class="hero">
       <p class="eyebrow small muted">
-        Визуальная памятка · {{ pageYears > 15 ? 'котировки и прокси' : 'реальные котировки' }} {{ firstMonth }} — {{ lastMonth }}
+        Визуальная памятка · котировки {{ firstMonth }} — {{ lastMonth }}
       </p>
       <h1>Пенсионный портфель: EDO + акции мира + золото</h1>
     </header>
@@ -341,7 +343,7 @@ const doneCount = computed(() => STEPS.filter((s) => s.key !== 'summary' && visi
                   <template v-if="savedYears < 15">
                     пенсия считается по {{ savedYears }} {{ yearsWord(savedYears) }}, а графики на странице — по 15 годам (2012–2026), чтобы было что показать
                   </template>
-                  <template v-else-if="savedYears > 15">с {{ firstYear }} года: 2002–2011 — по прокси-рядам и модели EDO</template>
+                  <template v-else-if="savedYears > 15">с {{ firstYear }} года; <span class="tip" title="До 2009–2010 вместо выбранных ETF взяты похожие фонды с более долгой историей: SPY (акции США), EFA (акции мира), IEV (акции Европы), WIG (акции Польши). EDO выпускают с октября 2004 — 2002–2004 посчитаны по модели EDO с маржой первой серии EDO1014.">до 2010 — по данным похожих фондов</span></template>
                   <template v-else>с 2012 года — реальные котировки</template>
                 </span>
               </label>
@@ -357,7 +359,7 @@ const doneCount = computed(() => STEPS.filter((s) => s.key !== 'summary' && visi
               </template>
             </div>
             <div class="legend" style="margin-top: 8px">
-              <template v-for="a in ASSETS" :key="a.key"><span v-if="weights[a.key] > 0"><i class="swatch" :style="{ background: a.color }" />{{ a.full }}</span></template>
+              <template v-for="a in ASSETS" :key="a.key"><span v-if="weights[a.key] > 0" class="tip" :title="a.tech"><i class="swatch" :style="{ background: a.color }" />{{ a.label }}</span></template>
             </div>
             <WeightSliders v-model="weights" :mode="mode" :years="pageYears" :start="contrib.start" :yearly="contrib.yearly" />
           </div>
@@ -375,16 +377,16 @@ const doneCount = computed(() => STEPS.filter((s) => s.key !== 'summary' && visi
 
           <p class="card small caveat">
             <template v-if="pageYears === 15">
-              <b>Это не прогноз.</b> 2012–2026 — один из лучших периодов для американских акций: S&P 500 давал
+              <b>Это не прогноз.</b> 2012–2026 — один из лучших периодов для американских акций: они давали
               {{ pct(sp500Cagr) }} в год в злотых, а за 100 лет в среднем — около 10% в год в долларах. Бывали и
               <a href="#risk-lostDecade">десятилетия без роста</a>. В менее удачные 15 лет итог был бы заметно скромнее — а
               доля EDO как раз на этот случай.
             </template>
             <template v-else>
-              <b>Это не прогноз.</b> За {{ firstYear }}–2026 S&P 500 давал {{ pct(sp500Cagr) }} в год в злотых — в этот
+              <b>Это не прогноз.</b> За {{ firstYear }}–2026 акции США давали {{ pct(sp500Cagr) }} в год в злотых — в этот
               период уже вошли <template v-if="firstYear <= 2002">обвал 2002, </template><template v-if="firstYear <= 2008">кризис 2008 года, </template>
-              укрепление злотого 2004–2008 и рост золота 2000-х. До 2009–2010 использованы прокси-фонды (SPY, EFA, IEV, WIG),
-              а EDO за 2002–2004 экстраполированы по марже EDO1014.
+              укрепление злотого 2004–2008 и рост золота 2000-х. <span class="tip" title="До 2009–2010 вместо выбранных ETF взяты похожие фонды с более долгой историей: SPY (акции США), EFA (акции мира), IEV (акции Европы), WIG (акции Польши). EDO выпускают с октября 2004 — 2002–2004 посчитаны по модели EDO с маржой первой серии EDO1014.">До 2010 года данные — по похожим
+              фондам с более долгой историей, а EDO за 2002–2004 — по модели</span>: их тогда ещё не было.
             </template>
           </p>
 
@@ -444,7 +446,7 @@ const doneCount = computed(() => STEPS.filter((s) => s.key !== 'summary' && visi
               <h3>Стресс-тест: кризисы{{ pageYears > 15 ? ' и шоки поверх истории' : ', которых в этих 15 годах не было' }}</h3>
               <p>
                 Что будет с портфелем сегодня при резком шоке и при десятилетии без роста. Рядом для сравнения — пресеты
-                «Классический» и «S&P + золото» (упор на S&P 500 и золото, который выбирал оптимизатор).
+                «Классический» и «США + золото» (упор на акции США и золото, который выбирал оптимизатор).
               </p>
             </header>
             <StressTest :sim="sim" />
@@ -492,6 +494,29 @@ const doneCount = computed(() => STEPS.filter((s) => s.key !== 'summary' && visi
               </p>
             </header>
             <EdoSection :sim="sim" />
+          </section>
+          <section id="data" class="section">
+            <header>
+              <h3>Откуда данные</h3>
+              <p>Что стоит за каждым названием на странице и как посчитаны годы, когда нужных фондов ещё не было.</p>
+            </header>
+            <div class="card small notes">
+              <ul>
+                <li v-for="a in ASSETS" :key="a.key">
+                  <i class="swatch" :style="{ background: a.color }" /><b>{{ a.label }}</b> — {{ a.tech }}.
+                </li>
+                <li>
+                  Котировки — закрытия месяцев (Yahoo Finance), с {{ monthLabel(MARKET_FIRST) }} по {{ lastMonth }}. Выбранные ETF
+                  существуют с 2009–2010 года; раньше вместо них взяты похожие фонды с более долгой историей: SPY (акции США),
+                  EFA (акции мира), IEV (акции Европы), WIG (акции Польши).
+                </li>
+                <li>
+                  EDO выпускают с октября 2004 года. 2002–2004 посчитаны по модели EDO: инфляция прошлого ноября + маржа 3,5% первой
+                  серии EDO1014. С 2005 года — реальные январские серии и инфляция GUS.
+                </li>
+                <li>Все допущения расчёта — на шаге <a href="#summary" @click.prevent="go('summary')">«Итог»</a>.</li>
+              </ul>
+            </div>
           </section>
         </div>
 
