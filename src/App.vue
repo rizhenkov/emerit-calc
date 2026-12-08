@@ -561,7 +561,18 @@ const doneCount = computed(() => STEPS.filter((s) => s.key !== 'summary' && visi
             или без IKE совсем. Считается по тарифам и законам на конец 2026 года. Отметьте кружком свой вариант —
             шаг «Пенсия» посчитает по нему.
           </p>
-          <AccountsSection :ideal="sims.none.total[last]" :weights="weights" :years="pageYears" :start="contrib.start" :yearly="contrib.yearly" @summary="accountsSum = $event" />
+          <AccountsSection :ideal="sims.none.total[last]" :weights="weights" :years="pageYears" :start="contrib.start" :yearly="contrib.yearly" @summary="accountsSum = $event">
+            <template #nav>
+              <nav class="step-nav mid" aria-label="Навигация по шагам">
+                <p class="small muted mid-note">
+                  <template v-if="summary.accounts.todo">Отметьте свой вариант в таблице выше — шаг «Пенсия» посчитает по нему. </template>
+                  Ниже — выводы и подробности по счетам. Их можно пропустить.
+                </p>
+                <button v-if="prevStep" type="button" class="btn" @click="go(prevStep.key)">← {{ prevStep.title }}</button>
+                <button v-if="nextStep" type="button" class="btn primary" @click="go(nextStep.key)">Дальше: {{ nextStep.title }} →</button>
+              </nav>
+            </template>
+          </AccountsSection>
         </div>
 
         <!-- 6. Пенсия -->
@@ -793,6 +804,17 @@ const doneCount = computed(() => STEPS.filter((s) => s.key !== 'summary' && visi
   margin-top: 40px;
   padding-top: 20px;
   border-top: 1px solid var(--border);
+}
+.step-nav.mid {
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 20px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+}
+.mid-note {
+  flex-basis: 100%;
+  margin: 0;
 }
 .btn {
   font: inherit;

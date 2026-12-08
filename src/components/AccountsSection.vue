@@ -235,6 +235,9 @@ const rateBtn = (r) => String(+(r * 100).toFixed(1)).replace('.', ',') + '%'
     </p>
   </div>
 
+  <!-- Навигация по шагам до длинной справочной части: её можно не читать -->
+  <slot name="nav" />
+
   <div class="card small takeaways" style="margin-top: 16px">
     <h3>Выводы</h3>
     <p class="verdict">
