@@ -1,0 +1,19 @@
+{
+  // Статический сайт: воркер только отдаёт собранную папку dist (bun run build)
+  "name": "emerit-calc",
+  "compatibility_date": "2026-12-07",
+  "assets": {
+    "directory": "./dist",
+    // Шаги живут в #хэше, но на всякий случай любой путь отдаёт index.html
+    "not_found_handling": "single-page-application"
+  },
+  "routes": [
+    {
+      "pattern": "emeryt.webprojectslab.com",
+      "custom_domain": true
+    }
+  ],
+  "observability": {
+    "enabled": true
+  }
+}
