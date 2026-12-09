@@ -9,7 +9,7 @@
   },
   "routes": [
     {
-      "pattern": "emery.statico.page",
+      "pattern": "emerytura.statico.page",
       "custom_domain": true
     }
   ],
