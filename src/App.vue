@@ -297,7 +297,7 @@ const doneCount = computed(() => STEPS.filter((s) => s.key !== 'summary' && visi
         <div class="share-box">
           <button type="button" class="btn share" @click="copyLink">{{ copied ? 'Ссылка скопирована ✓' : 'Поделиться планом' }}</button>
           <p class="small muted">Ссылка со всеми выборами: доли, режим, счета, пенсия</p>
-          <a class="btn coffee" href="https://buycoffee.to/aarudzki" target="_blank" rel="noopener noreferrer">
+          <a v-if="step !== 'summary'" class="btn coffee" href="https://buycoffee.to/aarudzki" target="_blank" rel="noopener noreferrer">
             <span aria-hidden="true">☕</span> Угостить кофе
           </a>
         </div>
@@ -704,7 +704,7 @@ const doneCount = computed(() => STEPS.filter((s) => s.key !== 'summary' && visi
           <a href="https://www.threads.com/@aarudzki" target="_blank" rel="noopener noreferrer">@aarudzki</a>
           — разбираю пенсионную систему Польши в Threads.
         </p>
-        <p>
+        <p class="author-coffee">
           Если калькулятор пригодился, можно
           <a href="https://buycoffee.to/aarudzki" target="_blank" rel="noopener noreferrer">угостить автора кофе</a>.
         </p>
@@ -1159,6 +1159,13 @@ const doneCount = computed(() => STEPS.filter((s) => s.key !== 'summary' && visi
   margin-top: 40px;
   padding-top: 16px;
   border-top: 1px solid var(--border);
+}
+
+/* ---------- десктоп: «кофе» уже есть в сайдбаре, в футере не дублируем ---------- */
+@media (min-width: 961px) {
+  .disclaimer .author-coffee {
+    display: none;
+  }
 }
 
 /* ---------- узкий экран: шаги — горизонтальная полоса сверху ---------- */
