@@ -9,7 +9,7 @@
   },
   "routes": [
     {
-      "pattern": "emeryt.webprojectslab.com",
+      "pattern": "emery.statico.page",
       "custom_domain": true
     }
   ],
