@@ -698,13 +698,17 @@ const doneCount = computed(() => STEPS.filter((s) => s.key !== 'summary' && visi
 
     <footer class="disclaimer small muted">
       <p>Прошлые результаты не гарантируют будущих. Это памятка, а не инвестиционная рекомендация.</p>
-      <p class="author">
-        Автор:
-        <a href="https://www.threads.com/@aarudzki" target="_blank" rel="noopener noreferrer">@aarudzki</a>
-        — разбираю пенсионную систему Польши в Threads.
-        Если калькулятор пригодился, можно
-        <a href="https://buycoffee.to/aarudzki" target="_blank" rel="noopener noreferrer">угостить автора кофе</a>.
-      </p>
+      <div class="author">
+        <p>
+          Автор:
+          <a href="https://www.threads.com/@aarudzki" target="_blank" rel="noopener noreferrer">@aarudzki</a>
+          — разбираю пенсионную систему Польши в Threads.
+        </p>
+        <p>
+          Если калькулятор пригодился, можно
+          <a href="https://buycoffee.to/aarudzki" target="_blank" rel="noopener noreferrer">угостить автора кофе</a>.
+        </p>
+      </div>
     </footer>
   </main>
 </template>
@@ -835,7 +839,10 @@ const doneCount = computed(() => STEPS.filter((s) => s.key !== 'summary' && visi
   border-top: 1px solid var(--border);
 }
 .disclaimer .author {
-  margin-top: 6px;
+  margin-top: 16px;
+}
+.disclaimer .author p + p {
+  margin-top: 4px;
 }
 .step-nav.mid {
   flex-wrap: wrap;
