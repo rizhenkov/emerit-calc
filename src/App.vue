@@ -297,6 +297,9 @@ const doneCount = computed(() => STEPS.filter((s) => s.key !== 'summary' && visi
         <div class="share-box">
           <button type="button" class="btn share" @click="copyLink">{{ copied ? 'Ссылка скопирована ✓' : 'Поделиться планом' }}</button>
           <p class="small muted">Ссылка со всеми выборами: доли, режим, счета, пенсия</p>
+          <a class="btn coffee" href="https://buycoffee.to/aarudzki" target="_blank" rel="noopener noreferrer">
+            <span aria-hidden="true">☕</span> Угостить кофе
+          </a>
         </div>
       </nav>
 
@@ -607,6 +610,25 @@ const doneCount = computed(() => STEPS.filter((s) => s.key !== 'summary' && visi
             </div>
           </section>
 
+          <aside class="card support">
+            <div class="support-text">
+              <b>Калькулятор бесплатный и без рекламы</b>
+              <p class="small muted">
+                Если он помог разобраться с планом, можно поддержать автора — это помогает обновлять данные и добавлять новое.
+              </p>
+            </div>
+            <a class="support-link" href="https://buycoffee.to/aarudzki" target="_blank" rel="noopener noreferrer">
+              <img
+                src="https://buycoffee.to/static/img/share/share-button-primary--pl.png"
+                alt="Postaw mi kawę na buycoffee.to — угостить автора кофе"
+                width="200"
+                height="52"
+                loading="lazy"
+                referrerpolicy="no-referrer"
+              />
+            </a>
+          </aside>
+
           <section class="section">
             <header>
               <h3>Допущения и источники</h3>
@@ -875,6 +897,18 @@ const doneCount = computed(() => STEPS.filter((s) => s.key !== 'summary' && visi
   margin: 6px 0 0;
   font-size: 12px;
 }
+.share-box .btn.coffee {
+  display: block;
+  box-sizing: border-box;
+  margin-top: 14px;
+  text-align: center;
+  text-decoration: none;
+  color: var(--text-2);
+  background: transparent;
+}
+.share-box .btn.coffee:hover {
+  color: var(--text);
+}
 .share-row {
   display: flex;
   flex-wrap: wrap;
@@ -909,6 +943,34 @@ const doneCount = computed(() => STEPS.filter((s) => s.key !== 'summary' && visi
 }
 .plan-item b {
   font-size: 16px;
+}
+
+.support {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin-top: 20px;
+}
+.support-text {
+  flex: 1 1 280px;
+}
+.support-text p {
+  margin: 4px 0 0;
+}
+.support-link {
+  flex: none;
+  line-height: 0;
+  border-radius: 10px;
+}
+.support-link img {
+  width: 200px;
+  height: auto;
+}
+.support-link:focus-visible {
+  outline: 2px solid var(--series-1);
+  outline-offset: 2px;
 }
 
 /* ---------- шаг «Портфель» ---------- */
